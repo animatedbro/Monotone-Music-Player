@@ -192,7 +192,7 @@ fun PlaylistsScreen(vm: MainViewModel) {
                                         Icon(Icons.Default.Favorite, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.height(10.dp))
                                         Text("FAVORITES", fontFamily = DotMatrixFont, fontSize = 15.sp, color = colors.textPrimary)
-                                        Text("${favorites.size} TRACKS", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                                        Text("${favorites.size} ${if (favorites.size == 1) "TRACK" else "TRACKS"}", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                                     }
                                 }
                                 NothingOutlinedCard(
@@ -203,7 +203,7 @@ fun PlaylistsScreen(vm: MainViewModel) {
                                         Icon(Icons.Default.History, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.height(10.dp))
                                         Text("RECENT", fontFamily = DotMatrixFont, fontSize = 15.sp, color = colors.textPrimary)
-                                        Text("${recentlyPlayed.size} TRACKS", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                                        Text("${recentlyPlayed.size} ${if (recentlyPlayed.size == 1) "TRACK" else "TRACKS"}", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                                     }
                                 }
                             }

@@ -18,13 +18,16 @@ class LyricsRepository(
 
     /**
      * Priority order:
-     * 1. Embedded lyrics in the audio file
-     * 2. Local .lrc file next to the song
-     * 3. Room cache
-     * 4. LRCLIB (/api/get then /api/search) if allowNetwork = true
+     * 1. Embedded synced lyrics in audio file
+     * 2. Local .lrc file next to song
+     * 3. Room cache (synced, or plain if offline)
+     * 4. LRCLIB (/api/get + /api/search preferring synced) if allowNetwork = true
+     * 5. Embedded/local plain lyrics fallback
      */
     suspend fun loadLyrics(song: SongEntity, allowNetwork: Boolean): LyricsCacheEntity? =
         withContext(Dispatchers.IO) {
+            var plainFallback: LyricsCacheEntity? = null
+
             // 1. Embedded lyrics
             val embedded = readEmbeddedLyrics(song.path)
             if (!embedded.isNullOrBlank()) {
@@ -36,8 +39,12 @@ class LyricsRepository(
                     source = "EMBEDDED",
                     fetchedAt = System.currentTimeMillis()
                 )
-                lyricsDao.upsert(entity)
-                return@withContext entity
+                if (isSynced) {
+                    lyricsDao.upsert(entity)
+                    return@withContext entity
+                } else {
+                    plainFallback = entity
+                }
             }
 
             // 2. Local .lrc file next to song
@@ -51,21 +58,35 @@ class LyricsRepository(
                     source = "LOCAL_LRC",
                     fetchedAt = System.currentTimeMillis()
                 )
-                lyricsDao.upsert(entity)
-                return@withContext entity
+                if (isSynced) {
+                    lyricsDao.upsert(entity)
+                    return@withContext entity
+                } else if (plainFallback == null) {
+                    plainFallback = entity
+                }
             }
 
             // 3. Room cache
             val cached = lyricsDao.getLyrics(song.id)
-            if (cached != null && (!cached.syncedLrc.isNullOrBlank() || !cached.plainLyrics.isNullOrBlank())) {
+            if (cached != null && !cached.syncedLrc.isNullOrBlank()) {
                 return@withContext cached
             }
-
-            // 4. LRCLIB online fallback
-            if (allowNetwork) {
-                return@withContext fetchFromLrcLib(song)
+            if (cached != null && !cached.plainLyrics.isNullOrBlank() && plainFallback == null) {
+                plainFallback = cached
             }
-            null
+
+            // 4. LRCLIB online fallback (also upgrades plain-only to synced when network allowed)
+            if (allowNetwork) {
+                val remote = fetchFromLrcLib(song)
+                if (remote != null && (!remote.syncedLrc.isNullOrBlank() || plainFallback == null)) {
+                    return@withContext remote
+                }
+            }
+
+            if (plainFallback != null) {
+                lyricsDao.upsert(plainFallback)
+            }
+            plainFallback
         }
 
     suspend fun fetchFromLrcLib(song: SongEntity): LyricsCacheEntity? = withContext(Dispatchers.IO) {
@@ -77,16 +98,16 @@ class LyricsRepository(
                 albumName = song.album,
                 durationSeconds = durationSec
             )
-            val best: LrcLibResponse? = if (getResp.isSuccessful && getResp.body() != null) {
-                getResp.body()
+            val direct = if (getResp.isSuccessful) getResp.body() else null
+            val best: LrcLibResponse? = if (direct != null && !direct.syncedLyrics.isNullOrBlank()) {
+                direct
             } else {
                 val q = "${song.title} ${song.artist}".trim()
                 val searchResp = api.searchLyrics(q)
-                if (searchResp.isSuccessful) {
-                    val list = searchResp.body().orEmpty()
-                    list.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
-                        ?: list.firstOrNull { !it.plainLyrics.isNullOrBlank() }
-                } else null
+                val list = if (searchResp.isSuccessful) searchResp.body().orEmpty() else emptyList()
+                list.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
+                    ?: direct
+                    ?: list.firstOrNull { !it.plainLyrics.isNullOrBlank() }
             }
 
             if (best != null && (!best.syncedLyrics.isNullOrBlank() || !best.plainLyrics.isNullOrBlank())) {
@@ -108,7 +129,9 @@ class LyricsRepository(
     suspend fun searchLrcLibMatches(query: String): List<LrcLibResponse> = withContext(Dispatchers.IO) {
         try {
             val resp = api.searchLyrics(query)
-            if (resp.isSuccessful) resp.body().orEmpty() else emptyList()
+            if (resp.isSuccessful) {
+                resp.body().orEmpty().sortedByDescending { !it.syncedLyrics.isNullOrBlank() }
+            } else emptyList()
         } catch (_: Exception) {
             emptyList()
         }

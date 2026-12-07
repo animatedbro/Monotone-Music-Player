@@ -3,6 +3,10 @@ package com.nothing.music.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +88,7 @@ fun MainScreen(vm: MainViewModel) {
     SharedTransitionLayout {
         AnimatedContent(
             targetState = listOf(showLyrics, showNowPlaying, showSettings, showStats),
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
             label = "mainOverlay"
         ) { stateList ->
             val lyricsOpen = stateList[0]
@@ -120,7 +125,26 @@ fun MainScreen(vm: MainViewModel) {
                 else -> {
                     Scaffold(
                         containerColor = colors.background,
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        snackbarHost = {
+                            SnackbarHost(snackbarHostState) { data ->
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.invertedBg)
+                                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = data.visuals.message,
+                                        fontFamily = SpaceMonoFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = colors.invertedText
+                                    )
+                                }
+                            }
+                        },
                         bottomBar = {
                             Column(
                                 modifier = Modifier

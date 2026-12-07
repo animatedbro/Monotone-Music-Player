@@ -242,8 +242,35 @@ fun LyricsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(24.dp)
+                                .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 36.dp)
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "PLAIN LYRICS (NOT SYNCED)",
+                                    fontFamily = SpaceMonoFont,
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF9E9E9E)
+                                )
+                                Text(
+                                    "FIND SYNCED",
+                                    fontFamily = SpaceMonoFont,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    color = Color.Black,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color.White)
+                                        .clickable {
+                                            fetching = true
+                                            vm.fetchLyricsForCurrent { fetching = false }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
                             Text(
                                 text = lyricsEntity?.plainLyrics ?: "",
                                 fontFamily = SpaceMonoFont,

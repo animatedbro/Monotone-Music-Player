@@ -41,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -91,23 +94,34 @@ fun DotGridBackground(
     dotRadiusDp: Dp = 0.85.dp
 ) {
     val colors = LocalNothingColors.current
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val spacing = spacingDp.toPx()
-        val radius = dotRadiusDp.toPx()
-        var x = spacing / 2f
-        while (x < size.width) {
-            var y = spacing / 2f
-            while (y < size.height) {
-                drawCircle(
-                    color = colors.dotGrid,
-                    radius = radius,
-                    center = Offset(x, y)
-                )
-                y += spacing
+    val dotColor = colors.dotGrid
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val spacing = spacingDp.toPx()
+                val stroke = dotRadiusDp.toPx() * 2f
+                val points = ArrayList<Offset>()
+                var x = spacing / 2f
+                while (x < size.width) {
+                    var y = spacing / 2f
+                    while (y < size.height) {
+                        points.add(Offset(x, y))
+                        y += spacing
+                    }
+                    x += spacing
+                }
+                onDrawBehind {
+                    drawPoints(
+                        points = points,
+                        pointMode = PointMode.Points,
+                        color = dotColor,
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
-            x += spacing
-        }
-    }
+    )
 }
 
 @Composable
@@ -421,16 +435,20 @@ fun MonochromeArtwork(
     customUri: String? = null,
     grayscale: Boolean = true,
     seed: Int = albumId.toInt(),
+    thumbnailSizePx: Int = 0,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp
 ) {
     val colors = LocalNothingColors.current
     val context = LocalContext.current
-    val artUri = when {
-        !customUri.isNullOrBlank() -> Uri.parse(customUri)
-        albumId > 0L -> Uri.parse("content://media/external/audio/albumart/$albumId")
-        else -> null
+    val artUri = remember(customUri, albumId) {
+        when {
+            !customUri.isNullOrBlank() -> Uri.parse(customUri)
+            albumId > 0L -> Uri.parse("content://media/external/audio/albumart/$albumId")
+            else -> null
+        }
     }
+    var imageLoaded by remember(artUri) { mutableStateOf(false) }
 
     val colorFilter = remember(grayscale) {
         if (grayscale) {
@@ -445,16 +463,30 @@ fun MonochromeArtwork(
             .border(1.dp, colors.border, RoundedCornerShape(cornerRadius)),
         contentAlignment = Alignment.Center
     ) {
-        DotMatrixPatternCover(seed = seed, modifier = Modifier.fillMaxSize())
+        if (artUri == null || !imageLoaded) {
+            DotMatrixPatternCover(seed = seed, modifier = Modifier.fillMaxSize())
+        }
         if (artUri != null) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
+            val req = remember(artUri, thumbnailSizePx) {
+                ImageRequest.Builder(context)
                     .data(artUri)
-                    .crossfade(true)
-                    .build(),
+                    .apply {
+                        if (thumbnailSizePx > 0) {
+                            size(thumbnailSizePx)
+                            crossfade(false)
+                        } else {
+                            crossfade(true)
+                        }
+                    }
+                    .build()
+            }
+            AsyncImage(
+                model = req,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = colorFilter,
+                onSuccess = { imageLoaded = true },
+                onError = { imageLoaded = false },
                 modifier = Modifier.fillMaxSize()
             )
         }

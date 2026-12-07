@@ -60,7 +60,8 @@ fun SearchScreen(vm: MainViewModel) {
     val results by vm.searchResults.collectAsState()
     val history by vm.searchHistory.collectAsState()
     val settings by vm.settings.collectAsState()
-    val playback by vm.playbackState.collectAsState()
+    val currentSongId by vm.currentSongId.collectAsState()
+    val isPlaying by vm.isPlayingFlow.collectAsState()
     val playlists by vm.playlists.collectAsState()
 
     var filter by remember { mutableStateOf("ALL") }
@@ -77,8 +78,8 @@ fun SearchScreen(vm: MainViewModel) {
                 title = d.title,
                 subtitle = d.subtitle,
                 songs = d.songs,
-                currentSongId = playback.currentSong?.id,
-                isPlaying = playback.isPlaying,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
                 grayscale = settings.grayscaleArtwork,
                 onBack = { groupDetail = null },
                 onPlayAll = { vm.playSongs(d.songs, 0) },
@@ -213,7 +214,7 @@ fun SearchScreen(vm: MainViewModel) {
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    MonochromeArtwork(albumId = album.albumId, grayscale = settings.grayscaleArtwork, modifier = Modifier.size(40.dp), cornerRadius = 8.dp)
+                                    MonochromeArtwork(albumId = album.albumId, grayscale = settings.grayscaleArtwork, thumbnailSizePx = 128, modifier = Modifier.size(40.dp), cornerRadius = 8.dp)
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(album.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = colors.textPrimary)
@@ -249,8 +250,8 @@ fun SearchScreen(vm: MainViewModel) {
                             itemsIndexed(results.songs, key = { _, s -> s.id }) { idx, song ->
                                 SongRow(
                                     song = song,
-                                    isCurrent = playback.currentSong?.id == song.id,
-                                    isPlaying = playback.isPlaying,
+                                    isCurrent = currentSongId == song.id,
+                                    isPlaying = isPlaying,
                                     grayscale = settings.grayscaleArtwork,
                                     onClick = {
                                         vm.commitSearchHistory(query)

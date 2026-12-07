@@ -113,7 +113,7 @@ fun SettingsScreen(
                         onSelect = { vm.setThemeMode(ThemeMode.entries[it]) }
                     )
                     Spacer(Modifier.height(10.dp))
-                    ToggleRow("GRAYSCALE ARTWORK", settings.grayscaleArtwork) { vm.setGrayscaleArtwork(it) }
+                    ToggleRow("COLOR ARTWORK (ORIGINAL)", !settings.grayscaleArtwork) { vm.setGrayscaleArtwork(!it) }
                 }
 
                 item {

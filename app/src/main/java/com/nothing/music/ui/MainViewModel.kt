@@ -25,7 +25,13 @@ import com.nothing.music.domain.SearchResults
 import com.nothing.music.data.db.ListeningEventEntity
 import com.nothing.music.worker.BulkLyricsWorker
 import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +42,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as NothingMusicApp
@@ -47,6 +53,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     val playbackState = c.playerController.state
+
+    val currentSongId: StateFlow<Long?> = playbackState
+        .map { it.currentSong?.id }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val isPlayingFlow: StateFlow<Boolean> = playbackState
+        .map { it.isPlaying }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val allSongs: StateFlow<List<SongEntity>> = db.songDao().observeAllSongs()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -87,9 +103,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    val searchResults: StateFlow<SearchResults> = combine(_searchQuery, allSongs) { q, songs ->
+    val searchResults: StateFlow<SearchResults> = combine(
+        _searchQuery.debounce(120L),
+        allSongs
+    ) { q, songs ->
         SearchEngine.search(q, songs)
-    }.stateIn(viewModelScope, SharingStarted.Lazily, SearchResults())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, SearchResults())
 
     val currentLyrics: StateFlow<LyricsCacheEntity?> = playbackState.flatMapLatest { state ->
         val song = state.currentSong

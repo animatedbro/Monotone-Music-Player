@@ -75,7 +75,8 @@ fun LibraryScreen(
 ) {
     val colors = LocalNothingColors.current
     val settings by vm.settings.collectAsState()
-    val playback by vm.playbackState.collectAsState()
+    val currentSongId by vm.currentSongId.collectAsState()
+    val isPlaying by vm.isPlayingFlow.collectAsState()
     val sortedSongs by vm.sortedSongs.collectAsState()
     val allSongs by vm.allSongs.collectAsState()
     val playlists by vm.playlists.collectAsState()
@@ -103,8 +104,8 @@ fun LibraryScreen(
                 title = detail.title,
                 subtitle = detail.subtitle,
                 songs = detail.songs,
-                currentSongId = playback.currentSong?.id,
-                isPlaying = playback.isPlaying,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
                 grayscale = settings.grayscaleArtwork,
                 onBack = { groupDetail = null },
                 onPlayAll = { vm.playSongs(detail.songs, 0, shuffle = false) },
@@ -227,8 +228,8 @@ fun LibraryScreen(
                                     val isSel = song.id in selectedIds
                                     SongRow(
                                         song = song,
-                                        isCurrent = playback.currentSong?.id == song.id,
-                                        isPlaying = playback.isPlaying,
+                                        isCurrent = currentSongId == song.id,
+                                        isPlaying = isPlaying,
                                         grayscale = settings.grayscaleArtwork,
                                         selected = isSel,
                                         selectionMode = selectionMode,
@@ -412,6 +413,7 @@ private fun GroupRow(
             albumId = albumId,
             grayscale = grayscale,
             seed = title.hashCode(),
+            thumbnailSizePx = 144,
             modifier = Modifier.size(48.dp),
             cornerRadius = 10.dp
         )

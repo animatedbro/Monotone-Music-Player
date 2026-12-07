@@ -101,6 +101,7 @@ fun SongRow(
             MonochromeArtwork(
                 albumId = song.albumId,
                 grayscale = grayscale,
+                thumbnailSizePx = 144,
                 modifier = Modifier.size(46.dp),
                 cornerRadius = 10.dp
             )
