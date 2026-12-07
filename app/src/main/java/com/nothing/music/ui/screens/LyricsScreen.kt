@@ -1,0 +1,440 @@
+package com.nothing.music.ui.screens
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nothing.music.data.lyrics.LrcLibResponse
+import com.nothing.music.data.lyrics.LrcParser
+import com.nothing.music.ui.MainViewModel
+import com.nothing.music.ui.components.DottedLoadingIndicator
+import com.nothing.music.ui.components.DottedSeekBar
+import com.nothing.music.ui.components.NothingHairlineDivider
+import com.nothing.music.ui.theme.DotMatrixFont
+import com.nothing.music.ui.theme.SpaceMonoFont
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+@Composable
+fun LyricsScreen(
+    vm: MainViewModel,
+    onClose: () -> Unit
+) {
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val window = (view.context as? Activity)?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+
+    val playback by vm.playbackState.collectAsState()
+    val lyricsEntity by vm.currentLyrics.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val song = playback.currentSong
+
+    val syncedLines = remember(lyricsEntity?.syncedLrc) { LrcParser.parse(lyricsEntity?.syncedLrc) }
+    val activeIdx = remember(syncedLines, playback.positionMs) {
+        LrcParser.findActiveLineIndex(syncedLines, playback.positionMs)
+    }
+
+    val listState = rememberLazyListState()
+    var autoScroll by remember { mutableStateOf(true) }
+    var fetching by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showSearchDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) autoScroll = false
+    }
+
+    LaunchedEffect(activeIdx, autoScroll) {
+        if (autoScroll && activeIdx >= 0 && syncedLines.isNotEmpty()) {
+            listState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0))
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        song?.title ?: "LYRICS",
+                        fontFamily = DotMatrixFont,
+                        fontSize = 16.sp,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                    Text(
+                        song?.artist ?: "",
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 10.sp,
+                        color = Color(0xFF9E9E9E),
+                        maxLines = 1
+                    )
+                }
+                Row {
+                    IconButton(onClick = {
+                        val nextSize = if (settings.lyricsFontSizeSp >= 30f) 18f else settings.lyricsFontSizeSp + 4f
+                        vm.setLyricsFontSize(nextSize)
+                    }) {
+                        Text("AA", fontFamily = DotMatrixFont, fontSize = 14.sp, color = Color.White)
+                    }
+                    IconButton(onClick = { showSearchDialog = true }) {
+                        Icon(Icons.Default.Search, contentDescription = "Search LRCLIB", tint = Color.White)
+                    }
+                    IconButton(onClick = { showEditDialog = true }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit lyrics", tint = Color.White)
+                    }
+                }
+            }
+
+            // Lyrics Body
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    fetching -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            DottedLoadingIndicator()
+                        }
+                    }
+
+                    syncedLines.isNotEmpty() -> {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 140.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            itemsIndexed(syncedLines) { idx, line ->
+                                val dist = abs(idx - activeIdx)
+                                val targetAlpha = when {
+                                    idx == activeIdx -> 1.0f
+                                    dist == 1 -> 0.50f
+                                    dist == 2 -> 0.28f
+                                    else -> 0.14f
+                                }
+                                val animatedAlpha by animateFloatAsState(
+                                    targetValue = targetAlpha,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    label = "lyricAlpha"
+                                )
+                                val sizeSp = if (idx == activeIdx) settings.lyricsFontSizeSp + 4f else settings.lyricsFontSizeSp
+
+                                Text(
+                                    text = line.text,
+                                    fontFamily = DotMatrixFont,
+                                    fontSize = sizeSp.sp,
+                                    lineHeight = (sizeSp * 1.25f).sp,
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .alpha(animatedAlpha)
+                                        .clickable {
+                                            vm.seekTo(line.timeMs)
+                                            autoScroll = true
+                                        }
+                                )
+                            }
+                        }
+
+                        if (!autoScroll) {
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 16.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.White)
+                                    .clickable {
+                                        autoScroll = true
+                                        scope.launch {
+                                            if (activeIdx >= 0) listState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0))
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Sync, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("SYNC", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Black)
+                            }
+                        }
+                    }
+
+                    !lyricsEntity?.plainLyrics.isNullOrBlank() -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(24.dp)
+                        ) {
+                            Text(
+                                text = lyricsEntity?.plainLyrics ?: "",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = (settings.lyricsFontSizeSp - 4f).coerceAtLeast(14f).sp,
+                                lineHeight = 28.sp,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(32.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                "NO LYRICS FOUND",
+                                fontFamily = DotMatrixFont,
+                                fontSize = 24.sp,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "FETCH FROM LRCLIB OR PASTE MANUALLY",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 11.sp,
+                                color = Color(0xFF9E9E9E),
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(22.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = {
+                                    fetching = true
+                                    vm.fetchLyricsForCurrent { fetching = false }
+                                }) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("FETCH", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                                }
+                                OutlinedButton(onClick = { showSearchDialog = true }) {
+                                    Icon(Icons.Default.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("SEARCH", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Minimal bottom control bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { vm.togglePlayPause() },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White)
+                ) {
+                    Icon(
+                        imageVector = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = "Play/Pause",
+                        tint = Color.Black
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                DottedSeekBar(
+                    positionMs = playback.positionMs,
+                    durationMs = playback.durationMs,
+                    isPlaying = playback.isPlaying,
+                    onSeek = { vm.seekTo(it) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+
+    if (showEditDialog && song != null) {
+        var text by remember { mutableStateOf(lyricsEntity?.syncedLrc ?: lyricsEntity?.plainLyrics ?: "") }
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            containerColor = Color(0xFF141414),
+            title = { Text("EDIT LYRICS", fontFamily = DotMatrixFont, fontSize = 18.sp, color = Color.White) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    minLines = 6,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.saveManualLyrics(song.id, text); showEditDialog = false }) {
+                    Text("SAVE", fontFamily = SpaceMonoFont, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) {
+                    Text("CANCEL", fontFamily = SpaceMonoFont, color = Color(0xFF9E9E9E))
+                }
+            }
+        )
+    }
+
+    if (showSearchDialog && song != null) {
+        var query by remember { mutableStateOf("${song.title} ${song.artist}") }
+        var matches by remember { mutableStateOf<List<LrcLibResponse>>(emptyList()) }
+        var searching by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            searching = true
+            matches = vm.searchLrcLib(query)
+            searching = false
+        }
+
+        AlertDialog(
+            onDismissRequest = { showSearchDialog = false },
+            containerColor = Color(0xFF141414),
+            title = { Text("SEARCH LRCLIB", fontFamily = DotMatrixFont, fontSize = 18.sp, color = Color.White) },
+            text = {
+                Column(modifier = Modifier.height(340.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = {
+                            scope.launch {
+                                searching = true
+                                matches = vm.searchLrcLib(query)
+                                searching = false
+                            }
+                        }) {
+                            Icon(Icons.Default.Search, contentDescription = "Go", tint = Color.White)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (searching) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            DottedLoadingIndicator()
+                        }
+                    } else {
+                        LazyColumn {
+                            itemsIndexed(matches) { _, item ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            vm.applyLrcLibMatch(song.id, item)
+                                            showSearchDialog = false
+                                        }
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        "${item.trackName ?: "?"} — ${item.artistName ?: "?"}",
+                                        fontFamily = SpaceMonoFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        if (!item.syncedLyrics.isNullOrBlank()) "SYNCED LRC" else "PLAIN TEXT",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF9E9E9E)
+                                    )
+                                }
+                                NothingHairlineDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showSearchDialog = false }) {
+                    Text("CLOSE", fontFamily = SpaceMonoFont, color = Color(0xFF9E9E9E))
+                }
+            }
+        )
+    }
+}
