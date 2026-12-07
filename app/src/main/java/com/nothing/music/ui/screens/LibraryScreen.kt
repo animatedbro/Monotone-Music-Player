@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -69,7 +70,8 @@ data class GroupDetail(val title: String, val subtitle: String, val songs: List<
 
 @Composable
 fun LibraryScreen(
-    vm: MainViewModel
+    vm: MainViewModel,
+    onOpenStats: () -> Unit
 ) {
     val colors = LocalNothingColors.current
     val settings by vm.settings.collectAsState()
@@ -160,7 +162,12 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("LIBRARY // ${allSongs.size}", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("LIBRARY // ${allSongs.size}", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
+                            IconButton(onClick = onOpenStats) {
+                                Icon(Icons.Default.BarChart, contentDescription = "Stats", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                            }
+                        }
                         Box {
                             Row(
                                 modifier = Modifier

@@ -5,6 +5,7 @@ import android.net.Uri
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.nothing.music.data.db.AppDatabase
+import com.nothing.music.data.db.ListeningEventEntity
 import com.nothing.music.data.db.PlayHistoryEntity
 import com.nothing.music.data.db.PlaylistEntity
 import com.nothing.music.data.db.PlaylistSongCrossRef
@@ -12,11 +13,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class BackupPayload(
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAt: Long = System.currentTimeMillis(),
     val favoriteSongPaths: List<String> = emptyList(),
     val playlists: List<BackupPlaylist> = emptyList(),
-    val history: List<BackupHistoryItem> = emptyList()
+    val history: List<BackupHistoryItem> = emptyList(),
+    val listeningEvents: List<BackupListeningEvent> = emptyList()
 )
 
 data class BackupPlaylist(
@@ -31,6 +33,22 @@ data class BackupHistoryItem(
     val durationPlayedMs: Long,
     val completed: Boolean,
     val skipped: Boolean
+)
+
+data class BackupListeningEvent(
+    val songPath: String?,
+    val songId: Long,
+    val startTimestamp: Long,
+    val endTimestamp: Long,
+    val listenedMs: Long,
+    val mediaTimeMs: Long,
+    val playCounted: Int,
+    val titleSnapshot: String,
+    val artistSnapshot: String,
+    val albumSnapshot: String,
+    val genreSnapshot: String,
+    val albumIdSnapshot: Long,
+    val monthKey: String
 )
 
 class BackupManager(
@@ -61,10 +79,29 @@ class BackupManager(
                     skipped = h.skipped
                 )
             }
+            val events = db.listeningEventDao().getAllEventsOnce().map { ev ->
+                val s = songs[ev.songId]
+                BackupListeningEvent(
+                    songPath = s?.let { it.path.ifBlank { it.uriString } },
+                    songId = ev.songId,
+                    startTimestamp = ev.startTimestamp,
+                    endTimestamp = ev.endTimestamp,
+                    listenedMs = ev.listenedMs,
+                    mediaTimeMs = ev.mediaTimeMs,
+                    playCounted = ev.playCounted,
+                    titleSnapshot = ev.titleSnapshot,
+                    artistSnapshot = ev.artistSnapshot,
+                    albumSnapshot = ev.albumSnapshot,
+                    genreSnapshot = ev.genreSnapshot,
+                    albumIdSnapshot = ev.albumIdSnapshot,
+                    monthKey = ev.monthKey
+                )
+            }
             val payload = BackupPayload(
                 favoriteSongPaths = favPaths,
                 playlists = playlists,
-                history = history
+                history = history,
+                listeningEvents = events
             )
             val json = gson.toJson(payload)
             context.contentResolver.openOutputStream(destUri)?.use { out ->
@@ -112,6 +149,27 @@ class BackupManager(
             }
             if (historyEntries.isNotEmpty()) {
                 db.historyDao().insertAll(historyEntries)
+            }
+
+            val events = payload.listeningEvents.map { ev ->
+                val matched = ev.songPath?.let { byPath[it] }
+                ListeningEventEntity(
+                    songId = matched?.id ?: ev.songId,
+                    startTimestamp = ev.startTimestamp,
+                    endTimestamp = ev.endTimestamp,
+                    listenedMs = ev.listenedMs,
+                    mediaTimeMs = ev.mediaTimeMs,
+                    playCounted = ev.playCounted,
+                    titleSnapshot = ev.titleSnapshot,
+                    artistSnapshot = ev.artistSnapshot,
+                    albumSnapshot = ev.albumSnapshot,
+                    genreSnapshot = ev.genreSnapshot,
+                    albumIdSnapshot = matched?.albumId ?: ev.albumIdSnapshot,
+                    monthKey = ev.monthKey
+                )
+            }
+            if (events.isNotEmpty()) {
+                db.listeningEventDao().insertAll(events)
             }
             restoredPlaylists
         }

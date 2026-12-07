@@ -22,7 +22,9 @@ import com.nothing.music.data.tags.TagEditRequest
 import com.nothing.music.data.tags.TagEditResult
 import com.nothing.music.domain.SearchEngine
 import com.nothing.music.domain.SearchResults
+import com.nothing.music.data.db.ListeningEventEntity
 import com.nothing.music.worker.BulkLyricsWorker
+import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -100,6 +102,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _bulkLyricsProgress = MutableStateFlow<String?>(null)
     val bulkLyricsProgress: StateFlow<String?> = _bulkLyricsProgress.asStateFlow()
 
+    private val _selectedStatsMonth = MutableStateFlow(YearMonth.now().toString())
+    val selectedStatsMonth: StateFlow<String> = _selectedStatsMonth.asStateFlow()
+
+    val availableStatsMonths: StateFlow<List<String>> = db.listeningEventDao().observeAvailableMonths()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val selectedMonthEvents: StateFlow<List<ListeningEventEntity>> = _selectedStatsMonth.flatMapLatest { month ->
+        db.listeningEventDao().observeEventsForMonth(month)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
@@ -118,6 +130,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         c.mediaScanner.registerContentObserver(viewModelScope) {
             viewModelScope.launch { c.dailyMixGenerator.generateIfNeeded(force = false) }
+        }
+    }
+
+    fun selectStatsMonth(monthKey: String) {
+        _selectedStatsMonth.value = monthKey
+    }
+
+    fun resetStats() {
+        viewModelScope.launch {
+            db.listeningEventDao().clearAll()
+            db.historyDao().clearAll()
+            _statusMessage.value = "LISTENING STATS RESET"
         }
     }
 
@@ -163,7 +187,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun next() = c.playerController.next()
     fun previous() = c.playerController.previous()
     fun toggleNormalShuffle() = c.playerController.toggleNormalShuffle()
-    fun toggleSmartShuffle() = c.playerController.toggleSmartShuffle(allSongs.value)
+    fun toggleSmartShuffle() {
+        viewModelScope.launch {
+            val map = db.listeningEventDao().getSongListeningSummaries()
+                .associate { it.songId to it.totalListenedMs }
+            c.playerController.toggleSmartShuffle(allSongs.value, map)
+        }
+    }
     fun cycleRepeatMode() = c.playerController.cycleRepeatMode()
     fun toggleAbLoop() = c.playerController.toggleAbLoopPoint()
     fun setPlaybackSpeed(speed: Float) = c.playerController.setPlaybackSpeed(speed)

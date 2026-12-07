@@ -20,7 +20,7 @@ class AppContainer(app: Application) {
     val mediaScanner = MediaScanner(app, database.songDao(), preferences)
     val tagEditor = TagEditor(app, database.songDao(), database.lyricsDao())
     val backupManager = BackupManager(app, database)
-    val dailyMixGenerator = DailyMixGenerator(database.songDao(), database.dailyMixDao())
+    val dailyMixGenerator = DailyMixGenerator(database.songDao(), database.dailyMixDao(), database.listeningEventDao())
     val playerController = PlayerController(app, database.songDao(), preferences)
 }
 

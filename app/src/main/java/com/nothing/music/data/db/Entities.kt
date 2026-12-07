@@ -109,3 +109,23 @@ data class DailyMixEntity(
     val patternSeed: Int,
     val generatedAt: Long
 )
+
+@Entity(
+    tableName = "listening_events",
+    indices = [Index("monthKey"), Index("songId")]
+)
+data class ListeningEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val songId: Long,
+    val startTimestamp: Long,
+    val endTimestamp: Long,
+    val listenedMs: Long,
+    val mediaTimeMs: Long,
+    val playCounted: Int,
+    val titleSnapshot: String,
+    val artistSnapshot: String,
+    val albumSnapshot: String,
+    val genreSnapshot: String,
+    val albumIdSnapshot: Long,
+    val monthKey: String
+)

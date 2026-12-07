@@ -13,9 +13,10 @@ import androidx.room.RoomDatabase
         PlayHistoryEntity::class,
         LyricsCacheEntity::class,
         SearchHistoryEntity::class,
-        DailyMixEntity::class
+        DailyMixEntity::class,
+        ListeningEventEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -25,6 +26,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun lyricsDao(): LyricsDao
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun dailyMixDao(): DailyMixDao
+    abstract fun listeningEventDao(): ListeningEventDao
 
     companion object {
         fun create(context: Context): AppDatabase {

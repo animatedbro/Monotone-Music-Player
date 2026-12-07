@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +55,7 @@ import com.nothing.music.ui.theme.SpaceMonoFont
 fun HomeScreen(
     vm: MainViewModel,
     onOpenSettings: () -> Unit,
+    onOpenStats: () -> Unit,
     onOpenNowPlaying: () -> Unit
 ) {
     val colors = LocalNothingColors.current
@@ -101,6 +103,9 @@ fun HomeScreen(
                             IconButton(onClick = { vm.scanLibrary() }) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Rescan", tint = colors.textPrimary)
                             }
+                        }
+                        IconButton(onClick = onOpenStats) {
+                            Icon(Icons.Default.BarChart, contentDescription = "Stats", tint = colors.textPrimary)
                         }
                         IconButton(onClick = onOpenSettings) {
                             Icon(Icons.Default.Settings, contentDescription = "Settings", tint = colors.textPrimary)

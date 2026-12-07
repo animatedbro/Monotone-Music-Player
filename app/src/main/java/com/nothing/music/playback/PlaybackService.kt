@@ -7,7 +7,6 @@ import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -20,7 +19,6 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.nothing.music.MainActivity
 import com.nothing.music.NothingMusicApp
-import com.nothing.music.data.db.PlayHistoryEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,11 +34,10 @@ class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var equalizer: Equalizer? = null
+    private var listeningTracker: ListeningTracker? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var monitorJob: Job? = null
-    private var lastTrackId: Long = -1L
-    private var trackStartTimeMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -59,41 +56,13 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
-        exo.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val prevId = lastTrackId
-                val newId = mediaItem?.mediaId?.toLongOrNull() ?: -1L
-                if (prevId > 0L && prevId != newId) {
-                    val elapsed = System.currentTimeMillis() - trackStartTimeMs
-                    val completed = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
-                    val skipped = !completed && elapsed < 25_000L
-                    serviceScope.launch(Dispatchers.IO) {
-                        val db = app.container.database
-                        if (skipped) {
-                            db.songDao().incrementSkipCount(prevId, System.currentTimeMillis())
-                        } else {
-                            db.songDao().incrementPlayCount(prevId, System.currentTimeMillis())
-                        }
-                        db.historyDao().insert(
-                            PlayHistoryEntity(
-                                songId = prevId,
-                                playedAt = System.currentTimeMillis(),
-                                durationPlayedMs = elapsed.coerceAtLeast(0L),
-                                completed = completed,
-                                skipped = skipped
-                            )
-                        )
-                    }
-                }
-                lastTrackId = newId
-                trackStartTimeMs = System.currentTimeMillis()
-                saveResumeSnapshot(exo, app)
-            }
+        val tracker = ListeningTracker(exo, app.container.database, serviceScope)
+        listeningTracker = tracker
+        exo.addListener(tracker)
 
+        exo.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying) {
-                    saveResumeSnapshot(exo, app)
-                }
+                if (!isPlaying) saveResumeSnapshot(exo, app)
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -138,7 +107,6 @@ class PlaybackService : MediaSessionService() {
             })
             .build()
 
-        // Crossfade & periodic resume snapshot monitor
         monitorJob = serviceScope.launch {
             var lastSave = 0L
             while (isActive) {
@@ -205,7 +173,19 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        listeningTracker?.flushCurrentSession(force = true)
+        player?.let { saveResumeSnapshot(it, application as NothingMusicApp) }
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        listeningTracker?.flushCurrentSession(force = true)
+        super.onTrimMemory(level)
+    }
+
     override fun onDestroy() {
+        listeningTracker?.release()
         monitorJob?.cancel()
         serviceScope.cancel()
         runCatching { equalizer?.release() }

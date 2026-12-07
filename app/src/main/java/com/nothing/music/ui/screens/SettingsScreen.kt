@@ -27,7 +27,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +62,7 @@ fun SettingsScreen(
     val playback by vm.playbackState.collectAsState()
     val bulkProgress by vm.bulkLyricsProgress.collectAsState()
     var showEq by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -243,6 +246,10 @@ fun SettingsScreen(
                     OutlinedButton(onClick = { vm.refreshDailyMixesNow() }, modifier = Modifier.fillMaxWidth()) {
                         Text("REGENERATE DAILY MIXES NOW", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
                     }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { showResetConfirm = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("RESET LISTENING STATS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textSecondary)
+                    }
                 }
 
                 item {
@@ -251,12 +258,9 @@ fun SettingsScreen(
                     SectionHeader("ABOUT // FORMATS")
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "MONOTONE v1.0.0
-" +
-                            "OFFLINE-FIRST MONOCHROME PLAYER.
-" +
-                            "DECODERS: MEDIA3 EXOPLAYER + MIDI + JELLYFIN FFMPEG (MP3, FLAC, WAV, AAC, M4A, OGG, OPUS, MKA, AMR, MIDI, WMA, APE, ALAC, AC3, DTS).
-" +
+                        "MONOTONE v1.0.0\n" +
+                            "OFFLINE-FIRST MONOCHROME PLAYER.\n" +
+                            "DECODERS: MEDIA3 EXOPLAYER + MIDI + JELLYFIN FFMPEG (MP3, FLAC, WAV, AAC, M4A, OGG, OPUS, MKA, AMR, MIDI, WMA, APE, ALAC, AC3, DTS).\n" +
                             "ONLY OPTIONAL ONLINE FEATURE: LRCLIB LYRICS FETCH.",
                         fontFamily = SpaceMonoFont,
                         fontSize = 10.sp,
@@ -267,6 +271,25 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            containerColor = colors.surface,
+            title = { Text("RESET STATS?", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary) },
+            text = { Text("THIS WILL CLEAR ALL MONTHLY LISTENING TIME AND PLAY HISTORY.", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = { vm.resetStats(); showResetConfirm = false }) {
+                    Text("RESET", fontFamily = SpaceMonoFont, color = colors.textPrimary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) {
+                    Text("CANCEL", fontFamily = SpaceMonoFont, color = colors.textSecondary)
+                }
+            }
+        )
     }
 
     if (showEq) {

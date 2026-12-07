@@ -186,3 +186,33 @@ interface DailyMixDao {
     @Query("DELETE FROM daily_mixes")
     suspend fun clearAll()
 }
+
+data class SongListeningSummary(
+    val songId: Long,
+    val totalListenedMs: Long,
+    val totalPlays: Int
+)
+
+@Dao
+interface ListeningEventDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(event: ListeningEventEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(events: List<ListeningEventEntity>)
+
+    @Query("SELECT * FROM listening_events WHERE monthKey = :monthKey ORDER BY startTimestamp DESC")
+    fun observeEventsForMonth(monthKey: String): Flow<List<ListeningEventEntity>>
+
+    @Query("SELECT DISTINCT monthKey FROM listening_events ORDER BY monthKey DESC")
+    fun observeAvailableMonths(): Flow<List<String>>
+
+    @Query("SELECT * FROM listening_events ORDER BY startTimestamp DESC")
+    suspend fun getAllEventsOnce(): List<ListeningEventEntity>
+
+    @Query("SELECT songId, SUM(listenedMs) AS totalListenedMs, SUM(playCounted) AS totalPlays FROM listening_events GROUP BY songId")
+    suspend fun getSongListeningSummaries(): List<SongListeningSummary>
+
+    @Query("DELETE FROM listening_events")
+    suspend fun clearAll()
+}

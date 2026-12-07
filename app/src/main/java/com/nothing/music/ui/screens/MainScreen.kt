@@ -71,6 +71,7 @@ fun MainScreen(vm: MainViewModel) {
     var showNowPlaying by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusMessage) {
@@ -82,9 +83,13 @@ fun MainScreen(vm: MainViewModel) {
 
     SharedTransitionLayout {
         AnimatedContent(
-            targetState = Triple(showLyrics, showNowPlaying, showSettings),
+            targetState = listOf(showLyrics, showNowPlaying, showSettings, showStats),
             label = "mainOverlay"
-        ) { (lyricsOpen, nowPlayingOpen, settingsOpen) ->
+        ) { stateList ->
+            val lyricsOpen = stateList[0]
+            val nowPlayingOpen = stateList[1]
+            val settingsOpen = stateList[2]
+            val statsOpen = stateList[3]
             when {
                 lyricsOpen -> {
                     LyricsScreen(vm = vm, onClose = { showLyrics = false })
@@ -98,6 +103,12 @@ fun MainScreen(vm: MainViewModel) {
                         onMinimize = { showNowPlaying = false },
                         onOpenLyrics = { showLyrics = true }
                     )
+                }
+
+                statsOpen -> {
+                    Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                        StatsScreen(vm = vm, onBack = { showStats = false })
+                    }
                 }
 
                 settingsOpen -> {
@@ -231,9 +242,10 @@ fun MainScreen(vm: MainViewModel) {
                                 0 -> HomeScreen(
                                     vm = vm,
                                     onOpenSettings = { showSettings = true },
+                                    onOpenStats = { showStats = true },
                                     onOpenNowPlaying = { showNowPlaying = true }
                                 )
-                                1 -> LibraryScreen(vm = vm)
+                                1 -> LibraryScreen(vm = vm, onOpenStats = { showStats = true })
                                 2 -> SearchScreen(vm = vm)
                                 3 -> PlaylistsScreen(vm = vm)
                             }

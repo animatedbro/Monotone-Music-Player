@@ -268,13 +268,13 @@ class PlayerController(
         scope.launch { prefs.setShuffleModes(normal = newVal, smart = false) }
     }
 
-    fun toggleSmartShuffle(library: List<SongEntity>) {
+    fun toggleSmartShuffle(library: List<SongEntity>, listenedMsBySong: Map<Long, Long> = emptyMap()) {
         val ctrl = controller ?: return
         val enable = !_state.value.smartShuffle
         if (enable) {
             ctrl.shuffleModeEnabled = false
             val current = _state.value.currentSong
-            val smartList = SmartShuffleEngine.buildSmartQueue(library, current)
+            val smartList = SmartShuffleEngine.buildSmartQueue(library, current, listenedMsBySong)
             if (smartList.isNotEmpty()) {
                 songLookup = songLookup + smartList.associateBy { it.id }
                 val pos = ctrl.currentPosition
