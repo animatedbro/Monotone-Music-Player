@@ -183,7 +183,7 @@ fun NowPlayingScreen(
                     cornerRadius = 22.dp,
                     modifier = Modifier
                         .sharedElement(
-                            sharedContentState = rememberSharedContentState(key = "artwork"),
+                            state = rememberSharedContentState(key = "artwork"),
                             animatedVisibilityScope = animatedVisibilityScope
                         )
                         .fillMaxWidth(0.86f)
