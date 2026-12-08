@@ -62,6 +62,7 @@ fun SettingsScreen(
     val bulkProgress by vm.bulkLyricsProgress.collectAsState()
     var showEq by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showBeta by remember { mutableStateOf(false) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -86,7 +87,10 @@ fun SettingsScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
                 }
-                Text("SETTINGS", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
+                Text("SETTINGS", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { showBeta = true }) {
+                    Text("BETA", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textPrimary)
+                }
             }
             NothingHairlineDivider()
 
@@ -282,6 +286,10 @@ fun SettingsScreen(
             confirmButton = { TextButton(onClick = { vm.resetStats(); showResetConfirm = false }) { Text("RESET", fontFamily = SpaceMonoFont, color = colors.textPrimary) } },
             dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("CANCEL", fontFamily = SpaceMonoFont, color = colors.textSecondary) } }
         )
+    }
+
+    if (showBeta) {
+        BetaChangelogSheet(onDismiss = { showBeta = false })
     }
 
     if (showEq) {

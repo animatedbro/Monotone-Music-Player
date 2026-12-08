@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -109,8 +113,15 @@ fun LyricsScreen(
     var showSearchDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) autoScroll = false
+    val userScrollDetector = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    autoScroll = false
+                }
+                return Offset.Zero
+            }
+        }
     }
 
     LaunchedEffect(activeIdx, autoScroll) {
@@ -127,7 +138,7 @@ fun LyricsScreen(
             .navigationBarsPadding()
     ) {
         if (settings.showCanvasVisuals) {
-            CanvasLoopVisual(isPlaying = playback.isPlaying, modifier = Modifier.fillMaxSize())
+            CanvasLoopVisual(isPlaying = playback.isPlaying, modifier = Modifier.fillMaxSize().nestedScroll(userScrollDetector))
         }
 
         Column(modifier = Modifier.fillMaxSize()) {

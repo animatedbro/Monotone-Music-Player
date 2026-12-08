@@ -31,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +69,7 @@ fun HomeScreen(
     val mostPlayed by vm.mostPlayed.collectAsState()
     val recentlyAdded by vm.recentlyAdded.collectAsState()
     val isScanning by vm.isScanning.collectAsState()
+    var showBeta by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         DotGridBackground()
@@ -97,6 +101,19 @@ fun HomeScreen(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "BETA",
+                            fontFamily = SpaceMonoFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            color = colors.textPrimary,
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(1.dp, colors.border, RoundedCornerShape(6.dp))
+                                .clickable { showBeta = true }
+                                .padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
                         if (isScanning) {
                             DottedLoadingIndicator(modifier = Modifier.padding(end = 8.dp))
                         } else {
@@ -276,6 +293,9 @@ fun HomeScreen(
                 }
             }
         }
+    }
+    if (showBeta) {
+        BetaChangelogSheet(onDismiss = { showBeta = false })
     }
 }
 
