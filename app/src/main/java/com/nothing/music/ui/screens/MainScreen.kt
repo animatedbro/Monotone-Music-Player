@@ -81,6 +81,8 @@ fun MainScreen(vm: MainViewModel) {
     var showLyrics by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
+    var showStandBy by remember { mutableStateOf(false) }
+    var nowPlayingArtist by remember { mutableStateOf<String?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusMessage) {
@@ -92,15 +94,53 @@ fun MainScreen(vm: MainViewModel) {
 
     SharedTransitionLayout {
         AnimatedContent(
-            targetState = listOf(showLyrics, showNowPlaying, showSettings, showStats),
+            targetState = listOf(showStandBy, showLyrics, showNowPlaying, showSettings, showStats, nowPlayingArtist != null),
             transitionSpec = { (fadeIn(tween(200)) + scaleIn(initialScale = 0.95f, animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))) togetherWith fadeOut(tween(140)) },
             label = "mainOverlay"
         ) { stateList ->
-            val lyricsOpen = stateList[0]
-            val nowPlayingOpen = stateList[1]
-            val settingsOpen = stateList[2]
-            val statsOpen = stateList[3]
+            val standByOpen = stateList[0]
+            val lyricsOpen = stateList[1]
+            val nowPlayingOpen = stateList[2]
+            val settingsOpen = stateList[3]
+            val statsOpen = stateList[4]
+            val artistOpen = stateList[5]
             when {
+                standByOpen -> {
+                    StandByScreen(vm = vm, onClose = { showStandBy = false })
+                }
+
+                artistOpen && nowPlayingArtist != null -> {
+                    val aName = nowPlayingArtist!!
+                    val allSongs by vm.allSongs.collectAsState()
+                    val artistSongs = remember(aName, allSongs) {
+                        allSongs.filter { it.artist.contains(aName, ignoreCase = true) }
+                    }
+                    var artImg by remember(aName) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(aName) { artImg = vm.loadArtistImage(aName) }
+                    Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                        ArtistPageScreen(
+                            artistName = aName,
+                            songs = artistSongs,
+                            currentSongId = playback.currentSong?.id,
+                            isPlaying = playback.isPlaying,
+                            grayscale = settings.grayscaleArtwork,
+                            isPinned = false,
+                            artistImagePath = artImg,
+                            onBack = { nowPlayingArtist = null },
+                            onTogglePin = { vm.pinItem("ARTIST:$aName", "ARTIST", 0L, aName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L) },
+                            onPlayAll = { vm.playSongs(artistSongs, 0) },
+                            onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
+                            onStartStation = { vm.startStation(it) },
+                            onSongClick = { idx -> vm.playSongs(artistSongs, idx) },
+                            onPlayNext = { vm.playNext(it) },
+                            onAddToQueue = { vm.addToQueue(it) },
+                            onToggleFavorite = { vm.toggleFavorite(it) },
+                            onAddToPlaylist = {},
+                            onEditTags = {}
+                        )
+                    }
+                }
+
                 lyricsOpen -> {
                     LyricsScreen(vm = vm, onClose = { showLyrics = false })
                 }
@@ -111,7 +151,9 @@ fun MainScreen(vm: MainViewModel) {
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this,
                         onMinimize = { showNowPlaying = false },
-                        onOpenLyrics = { showLyrics = true }
+                        onOpenLyrics = { showLyrics = true },
+                        onOpenStandBy = { showStandBy = true },
+                        onOpenArtist = { artist -> nowPlayingArtist = artist }
                     )
                 }
 

@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -122,6 +123,8 @@ fun LibraryScreen(
                 }
                 val pinKey = "ARTIST:$artistName"
                 val isPinned = pinnedItems.any { it.pinKey == pinKey }
+                var artistImg by remember(artistName) { mutableStateOf<String?>(null) }
+                LaunchedEffect(artistName) { artistImg = vm.loadArtistImage(artistName) }
                 ArtistPageScreen(
                     artistName = artistName,
                     songs = artistSongs,
@@ -129,6 +132,7 @@ fun LibraryScreen(
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
                     isPinned = isPinned,
+                    artistImagePath = artistImg,
                     onBack = { openArtistName = null },
                     onTogglePin = {
                         if (isPinned) vm.unpinItem(pinKey)

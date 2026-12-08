@@ -1,6 +1,8 @@
 package com.nothing.music
 
 import android.app.Application
+import com.nothing.music.data.artwork.ArtworkRepository
+import com.nothing.music.data.artwork.DeezerApi
 import com.nothing.music.data.backup.BackupManager
 import com.nothing.music.data.db.AppDatabase
 import com.nothing.music.data.lyrics.LrcLibApi
@@ -16,6 +18,8 @@ class AppContainer(app: Application) {
     val database = AppDatabase.create(app)
     val preferences = UserPreferences(app)
     val lrcLibApi = LrcLibApi.create()
+    val deezerApi = DeezerApi.create()
+    val artworkRepository = ArtworkRepository(app, database.artistCacheDao(), deezerApi)
     val lyricsRepository = LyricsRepository(database.lyricsDao(), lrcLibApi)
     val mediaScanner = MediaScanner(app, database.songDao(), preferences)
     val tagEditor = TagEditor(app, database.songDao(), database.lyricsDao())

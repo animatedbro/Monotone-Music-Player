@@ -140,3 +140,12 @@ data class PinnedItemEntity(
     val albumId: Long,
     val pinnedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "artist_cache")
+data class ArtistCacheEntity(
+    @PrimaryKey val artistNameKey: String,
+    val displayName: String,
+    val imageUrl: String?,
+    val localPath: String?,
+    val fetchedAt: Long
+)

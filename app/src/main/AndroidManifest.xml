@@ -68,6 +68,41 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/monotone_widget_info" />
         </receiver>
+        <receiver
+            android:name=".widget.MonotoneCompactWidgetReceiver"
+            android:exported="true"
+            android:label="Monotone Compact (4x1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MonotoneSquareWidgetReceiver"
+            android:exported="true"
+            android:label="Monotone Square (2x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_square_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MonotoneExpandedWidgetReceiver"
+            android:exported="true"
+            android:label="Monotone Player (4x2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_expanded_info" />
+        </receiver>
     </application>
 
 </manifest>

@@ -234,3 +234,12 @@ interface PinnedItemDao {
     @Query("DELETE FROM pinned_items WHERE pinKey = :pinKey")
     suspend fun delete(pinKey: String)
 }
+
+@Dao
+interface ArtistCacheDao {
+    @Query("SELECT * FROM artist_cache WHERE artistNameKey = :key")
+    suspend fun getArtist(key: String): ArtistCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: ArtistCacheEntity)
+}

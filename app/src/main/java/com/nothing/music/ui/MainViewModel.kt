@@ -212,6 +212,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         c.playerController.playQueue(songs, startIndex, shuffle, isAlbumPlayback)
     }
 
+    suspend fun loadArtistImage(artistName: String): String? =
+        c.artworkRepository.getArtistImagePath(artistName, allowNetwork = true)
+
     fun startStation(seed: SongEntity) {
         c.playerController.startStation(seed, allSongs.value)
         _statusMessage.value = "STATION STARTED: ${seed.title.uppercase()}"

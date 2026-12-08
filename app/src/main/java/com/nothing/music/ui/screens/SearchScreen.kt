@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +128,8 @@ fun SearchScreen(vm: MainViewModel) {
                 }
                 val pinKey = "ARTIST:$artistName"
                 val isPinned = pinnedItems.any { it.pinKey == pinKey }
+                var artistImg by remember(artistName) { mutableStateOf<String?>(null) }
+                LaunchedEffect(artistName) { artistImg = vm.loadArtistImage(artistName) }
                 ArtistPageScreen(
                     artistName = artistName,
                     songs = artistSongs,
@@ -134,6 +137,7 @@ fun SearchScreen(vm: MainViewModel) {
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
                     isPinned = isPinned,
+                    artistImagePath = artistImg,
                     onBack = { openArtistName = null },
                     onTogglePin = {
                         if (isPinned) vm.unpinItem(pinKey)

@@ -34,6 +34,7 @@ import com.nothing.music.domain.AutoMixAnalyzer
 import com.nothing.music.domain.AutoMixMove
 import com.nothing.music.domain.AutoMixPlan
 import com.nothing.music.widget.MonotoneWidgetProvider
+import com.nothing.music.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -303,12 +304,14 @@ class PlaybackService : MediaSessionService() {
 
     private fun pushWidgetState(exo: ExoPlayer) {
         val meta = exo.currentMediaItem?.mediaMetadata
-        MonotoneWidgetProvider.pushUpdate(
-            this,
-            meta?.title?.toString() ?: "MONOTONE",
-            meta?.artist?.toString() ?: "OFFLINE AUDIO",
-            exo.isPlaying
-        )
+        val title = meta?.title?.toString() ?: "MONOTONE"
+        val artist = meta?.artist?.toString() ?: "OFFLINE AUDIO"
+        val songId = exo.currentMediaItem?.mediaId?.toLongOrNull() ?: -1L
+        val app = application as NothingMusicApp
+        serviceScope.launch {
+            val albumId = if (songId > 0L) app.container.database.songDao().getSongById(songId)?.albumId ?: 0L else 0L
+            WidgetUpdater.pushAll(this@PlaybackService, title, artist, exo.isPlaying, albumId)
+        }
     }
 
     private fun updateMusicHaptics(exo: ExoPlayer, app: NothingMusicApp) {

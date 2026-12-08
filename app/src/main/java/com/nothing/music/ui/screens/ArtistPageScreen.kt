@@ -59,6 +59,7 @@ fun ArtistPageScreen(
     isPlaying: Boolean,
     grayscale: Boolean,
     isPinned: Boolean,
+    artistImagePath: String? = null,
     onBack: () -> Unit,
     onTogglePin: () -> Unit,
     onPlayAll: () -> Unit,
@@ -133,7 +134,18 @@ fun ArtistPageScreen(
                                 )
                             }
                         }
-                        Text(initials.ifBlank { "A" }, fontFamily = DotMatrixFont, fontSize = 28.sp, color = colors.textPrimary)
+                        if (!artistImagePath.isNullOrBlank()) {
+                            MonochromeArtwork(
+                                albumId = 0L,
+                                customUri = artistImagePath,
+                                grayscale = grayscale,
+                                thumbnailSizePx = 240,
+                                modifier = Modifier.fillMaxSize(),
+                                cornerRadius = 46.dp
+                            )
+                        } else {
+                            Text(initials.ifBlank { "A" }, fontFamily = DotMatrixFont, fontSize = 28.sp, color = colors.textPrimary)
+                        }
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
