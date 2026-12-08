@@ -3,7 +3,13 @@ package com.nothing.music.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -346,29 +352,11 @@ fun LibraryScreen(
                                 }
 
                                 if (sortedSongs.size >= 10) {
-                                    val letters = ('A'..'Z').toList() + '#'
-                                    Column(
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .padding(end = 4.dp, bottom = 120.dp)
-                                            .pointerInput(sortedSongs) {
-                                                detectVerticalDragGestures { change, _ ->
-                                                    change.consume()
-                                                    val idx = ((change.position.y / size.height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
-                                                    val ch = letters[idx]
-                                                    val target = sortedSongs.indexOfFirst {
-                                                        val c = it.title.firstOrNull()?.uppercaseChar() ?: '#'
-                                                        if (ch == '#') !c.isLetter() else c >= ch
-                                                    }
-                                                    if (target >= 0) scope.launch { listState.scrollToItem(target) }
-                                                }
-                                            },
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        letters.forEach { ch ->
-                                            Text(ch.toString(), fontFamily = SpaceMonoFont, fontSize = 8.sp, color = colors.textMuted)
-                                        }
-                                    }
+                                    AlphabetFastScroller(
+                                        itemKeys = remember(sortedSongs) { sortedSongs.map { it.title } },
+                                        listState = listState,
+                                        modifier = Modifier.align(Alignment.CenterEnd)
+                                    )
                                 }
                             }
                         }
@@ -548,39 +536,96 @@ fun AlphabetFastScroller(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNothingColors.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val letters = remember { ('A'..'Z').toList() + '#' }
-    Column(
-        modifier = modifier
-            .padding(end = 4.dp, bottom = 120.dp)
-            .pointerInput(itemKeys) {
-                detectVerticalDragGestures { change, _ ->
-                    change.consume()
-                    val idx = ((change.position.y / size.height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
-                    val ch = letters[idx]
-                    val target = itemKeys.indexOfFirst { key ->
-                        val c = key.firstOrNull()?.uppercaseChar() ?: '#'
-                        if (ch == '#') !c.isLetter() else c >= ch
-                    }
-                    if (target >= 0) scope.launch { listState.scrollToItem(target) }
-                }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    var activeLetter by remember { mutableStateOf<Char?>(null) }
+    var barHeightPx by remember { mutableIntStateOf(1) }
+
+    // O(1) precomputed jump table for buttery-smooth zero-lag scrolling
+    val letterIndexMap = remember(itemKeys) {
+        val map = HashMap<Char, Int>(28)
         letters.forEach { ch ->
-            Text(
-                text = ch.toString(),
-                fontFamily = SpaceMonoFont,
-                fontSize = 8.sp,
-                color = colors.textMuted,
-                modifier = Modifier.clickable {
-                    val target = itemKeys.indexOfFirst { key ->
-                        val c = key.firstOrNull()?.uppercaseChar() ?: '#'
-                        if (ch == '#') !c.isLetter() else c >= ch
+            val target = itemKeys.indexOfFirst { key ->
+                val c = key.firstOrNull()?.uppercaseChar() ?: '#'
+                if (ch == '#') !c.isLetter() else c >= ch
+            }
+            if (target >= 0) map[ch] = target
+        }
+        map
+    }
+
+    fun jumpToY(y: Float) {
+        val h = barHeightPx.coerceAtLeast(1)
+        val idx = ((y / h.toFloat()) * letters.size).toInt().coerceIn(0, letters.lastIndex)
+        val ch = letters[idx]
+        if (ch != activeLetter) {
+            activeLetter = ch
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            val target = letterIndexMap[ch]
+            if (target != null) {
+                scope.launch { listState.scrollToItem(target) }
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier.padding(end = 6.dp, bottom = 128.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (activeLetter != null) {
+            Box(
+                modifier = Modifier
+                    .padding(end = 12.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.invertedBg)
+                    .border(1.dp, colors.border, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = activeLetter.toString(),
+                    fontFamily = DotMatrixFont,
+                    fontSize = 24.sp,
+                    color = colors.invertedText
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .width(24.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surfaceElevated.copy(alpha = 0.90f))
+                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                .padding(vertical = 6.dp)
+                .onSizeChanged { barHeightPx = it.height }
+                .pointerInput(letterIndexMap) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        jumpToY(down.position.y)
+                        drag(down.id) { change ->
+                            change.consume()
+                            jumpToY(change.position.y)
+                        }
+                        activeLetter = null
                     }
-                    if (target >= 0) scope.launch { listState.scrollToItem(target) }
-                }
-            )
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            letters.forEach { ch ->
+                val isSelected = activeLetter == ch
+                Text(
+                    text = ch.toString(),
+                    fontFamily = SpaceMonoFont,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    color = if (isSelected) colors.textPrimary else colors.textSecondary
+                )
+            }
         }
     }
 }

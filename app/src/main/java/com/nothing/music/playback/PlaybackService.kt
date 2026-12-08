@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaSessionService() {
 
     private var player: ExoPlayer? = null
+    private var mixDeckPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var equalizer: Equalizer? = null
     private var virtualizer: Virtualizer? = null
@@ -59,6 +60,8 @@ class PlaybackService : MediaSessionService() {
     @Volatile private var isAlbumPlayback: Boolean = false
     @Volatile private var currentMixPlan: AutoMixPlan? = null
     @Volatile private var currentBpm: Float = 118f
+    @Volatile private var mixDeckActive: Boolean = false
+    @Volatile private var mixDeckTargetIndex: Int = C.INDEX_UNSET
 
     override fun onCreate() {
         super.onCreate()
@@ -78,6 +81,12 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        // Secondary deck for genuine overlapping DJ AutoMix & Crossfade blends (does not steal audio focus)
+        val deckB = ExoPlayer.Builder(this, renderersFactory)
+            .setAudioAttributes(audioAttributes, false)
+            .build()
+        mixDeckPlayer = deckB
+
         val tracker = ListeningTracker(exo, app.container.database, serviceScope)
         listeningTracker = tracker
         exo.addListener(tracker)
@@ -85,6 +94,7 @@ class PlaybackService : MediaSessionService() {
         exo.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) {
+                    stopMixDeck()
                     saveResumeSnapshot(exo, app)
                     serviceScope.launch { app.container.backupManager.autoSaveSnapshotToDocuments() }
                 }
@@ -93,8 +103,18 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (mixDeckActive && exo.currentMediaItemIndex == mixDeckTargetIndex) {
+                    val handoffPos = deckB.currentPosition.coerceAtLeast(0L)
+                    stopMixDeck()
+                    if (handoffPos > 250L) {
+                        exo.seekTo(handoffPos)
+                    }
+                } else {
+                    stopMixDeck()
+                }
+                exo.volume = 1f
                 pushWidgetState(exo)
-                prepareAutoMixPlan(exo, app)
+                prepareAutoMixPlan(exo)
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -149,50 +169,88 @@ class PlaybackService : MediaSessionService() {
             })
             .build()
 
-        // Adaptive AutoMix / Crossfade / Resume Monitor
+        // Dual-Deck Adaptive AutoMix / Crossfade / Resume Monitor
         monitorJob = serviceScope.launch {
             var lastSave = 0L
             while (isActive) {
-                delay(180L)
+                delay(120L)
                 val settings = app.container.preferences.getSettingsOnce()
                 val effectiveMode = if (settings.transitionMode == TransitionMode.AUTOMIX && isAlbumPlayback) {
                     TransitionMode.STANDARD
                 } else settings.transitionMode
 
-                if (exo.isPlaying && effectiveMode != TransitionMode.STANDARD && exo.duration > 0L && exo.hasNextMediaItem()) {
+                if (exo.isPlaying && effectiveMode != TransitionMode.STANDARD && exo.duration > 5000L && exo.hasNextMediaItem()) {
                     val plan = currentMixPlan
-                    val windowMs = if (effectiveMode == TransitionMode.AUTOMIX && plan != null) {
-                        plan.transitionWindowMs
-                    } else settings.crossfadeMs.toLong()
+                    val windowMs = if (effectiveMode == TransitionMode.AUTOMIX) {
+                        plan?.transitionWindowMs ?: 6000L
+                    } else {
+                        settings.crossfadeMs.toLong()
+                    }
                     val trimMs = if (effectiveMode == TransitionMode.AUTOMIX && plan != null) plan.outroTrimMs else 0L
                     val effectiveEnd = (exo.duration - trimMs).coerceAtLeast(exo.duration / 2L)
                     val remaining = effectiveEnd - exo.currentPosition
 
-                    if (remaining <= 0L && trimMs > 0L) {
-                        exo.seekToNextMediaItem()
-                    } else if (windowMs > 0L && remaining in 1L..windowMs) {
-                        val ratio = (remaining.toFloat() / windowMs.toFloat()).coerceIn(0.08f, 1f)
-                        exo.volume = ratio
-                        if (effectiveMode == TransitionMode.AUTOMIX && plan != null && settings.autoMixEffectsEnabled) {
-                            when (plan.move) {
+                    if (remaining <= 150L) {
+                        // Complete handoff to next track seamlessly
+                        val handoffPos = if (mixDeckActive) deckB.currentPosition.coerceAtLeast(0L) else 0L
+                        val nextIdx = exo.nextMediaItemIndex
+                        stopMixDeck()
+                        exo.volume = 1f
+                        exo.setPlaybackSpeed(settings.defaultPlaybackSpeed)
+                        if (nextIdx != C.INDEX_UNSET) {
+                            exo.seekTo(nextIdx, handoffPos)
+                        } else {
+                            exo.seekToNextMediaItem()
+                        }
+                    } else if (windowMs > 0L && remaining in 151L..windowMs) {
+                        val nextIdx = exo.nextMediaItemIndex
+                        if (!mixDeckActive && nextIdx != C.INDEX_UNSET) {
+                            val nextItem = exo.getMediaItemAt(nextIdx)
+                            mixDeckTargetIndex = nextIdx
+                            mixDeckActive = true
+                            deckB.setMediaItem(nextItem)
+                            deckB.volume = 0.02f
+                            if (effectiveMode == TransitionMode.AUTOMIX && plan?.move == AutoMixMove.BEAT_MATCH) {
+                                deckB.setPlaybackSpeed((settings.defaultPlaybackSpeed / plan.targetSpeedRatio).coerceIn(0.85f, 1.18f))
+                            } else {
+                                deckB.setPlaybackSpeed(settings.defaultPlaybackSpeed)
+                            }
+                            deckB.prepare()
+                            deckB.play()
+                        }
+
+                        val progress = (1f - (remaining.toFloat() / windowMs.toFloat())).coerceIn(0f, 1f)
+                        exo.volume = (1f - progress).coerceIn(0.05f, 1f)
+                        if (mixDeckActive) {
+                            deckB.volume = progress.coerceIn(0.02f, 1f)
+                        }
+
+                        if (effectiveMode == TransitionMode.AUTOMIX && settings.autoMixEffectsEnabled) {
+                            when (plan?.move) {
                                 AutoMixMove.BEAT_MATCH -> {
                                     runCatching { presetReverb?.enabled = true }
-                                    val blendedSpeed = settings.defaultPlaybackSpeed * (1f + (plan.targetSpeedRatio - 1f) * (1f - ratio))
-                                    exo.setPlaybackSpeed(blendedSpeed.coerceIn(0.5f, 2.0f))
+                                    val targetSpeed = settings.defaultPlaybackSpeed * (1f + (plan.targetSpeedRatio - 1f) * progress)
+                                    exo.setPlaybackSpeed(targetSpeed.coerceIn(0.5f, 2.0f))
+                                    if (mixDeckActive) {
+                                        val deckBSpeed = settings.defaultPlaybackSpeed * (1f + (1f / plan.targetSpeedRatio - 1f) * (1f - progress))
+                                        deckB.setPlaybackSpeed(deckBSpeed.coerceIn(0.5f, 2.0f))
+                                    }
                                 }
                                 AutoMixMove.FILTER_FADE -> {
                                     runCatching { presetReverb?.enabled = true }
                                 }
-                                AutoMixMove.BACK_OFF -> {
+                                else -> {
                                     runCatching { presetReverb?.enabled = false }
                                 }
                             }
                         }
                     } else {
-                        if (exo.volume < 1f) exo.volume = (exo.volume + 0.15f).coerceAtMost(1f)
+                        if (mixDeckActive) stopMixDeck()
+                        if (exo.volume != 1f) exo.volume = 1f
                         runCatching { if (presetReverb?.enabled == true) presetReverb?.enabled = false }
                     }
                 } else {
+                    if (mixDeckActive) stopMixDeck()
                     if (exo.volume != 1f) exo.volume = 1f
                     runCatching { if (presetReverb?.enabled == true) presetReverb?.enabled = false }
                 }
@@ -206,14 +264,24 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private fun prepareAutoMixPlan(exo: ExoPlayer, app: NothingMusicApp) {
+    private fun stopMixDeck() {
+        mixDeckActive = false
+        mixDeckTargetIndex = C.INDEX_UNSET
+        runCatching {
+            mixDeckPlayer?.pause()
+            mixDeckPlayer?.clearMediaItems()
+        }
+    }
+
+    private fun prepareAutoMixPlan(exo: ExoPlayer) {
         val curItem = exo.currentMediaItem ?: return
         val curUri = curItem.localConfiguration?.uri?.toString() ?: return
         val nextIdx = exo.nextMediaItemIndex
         val nextUri = if (nextIdx != C.INDEX_UNSET) exo.getMediaItemAt(nextIdx).localConfiguration?.uri?.toString() else null
 
         serviceScope.launch {
-            val curTraits = AutoMixAnalyzer.analyzeTrack(this@PlaybackService, curUri, exo.duration.coerceAtLeast(30_000L))
+            val dur = if (exo.duration > 0L) exo.duration else 180_000L
+            val curTraits = AutoMixAnalyzer.analyzeTrack(this@PlaybackService, curUri, dur)
             currentBpm = curTraits.bpm
             if (nextUri != null) {
                 val nextTraits = AutoMixAnalyzer.analyzeTrack(this@PlaybackService, nextUri, 180_000L)
@@ -265,11 +333,9 @@ class PlaybackService : MediaSessionService() {
                         HapticIntensity.STRONG -> 1.0f
                     }
                     val (amp, dur) = if (settings.hapticMode == HapticMode.VOCALS_ONLY) {
-                        // Softer, melodic texture pulse for vocal cadence
                         val baseAmp = if (step % 2 == 0) 85 else 50
                         (baseAmp * intensityScale).toInt().coerceIn(20, 255) to 18L
                     } else {
-                        // Full Mix: strong downbeat + lighter offbeat
                         val baseAmp = if (step % 4 == 0) 210 else if (step % 2 == 0) 130 else 65
                         val d = if (step % 4 == 0) 28L else 14L
                         (baseAmp * intensityScale).toInt().coerceIn(20, 255) to d
@@ -357,6 +423,7 @@ class PlaybackService : MediaSessionService() {
         runCatching { equalizer?.release() }
         runCatching { virtualizer?.release() }
         runCatching { presetReverb?.release() }
+        runCatching { mixDeckPlayer?.release() }
         mediaSession?.run {
             player.release()
             release()
