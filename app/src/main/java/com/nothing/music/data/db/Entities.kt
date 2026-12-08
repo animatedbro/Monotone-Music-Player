@@ -129,3 +129,14 @@ data class ListeningEventEntity(
     val albumIdSnapshot: Long,
     val monthKey: String
 )
+
+@Entity(tableName = "pinned_items")
+data class PinnedItemEntity(
+    @PrimaryKey val pinKey: String, // e.g. "SONG:123", "ALBUM:Name", "ARTIST:Name", "PLAYLIST:1"
+    val itemType: String, // SONG, ALBUM, ARTIST, PLAYLIST
+    val itemId: Long,
+    val title: String,
+    val subtitle: String,
+    val albumId: Long,
+    val pinnedAt: Long = System.currentTimeMillis()
+)

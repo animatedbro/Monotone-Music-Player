@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -322,6 +323,20 @@ fun PlaylistsScreen(vm: MainViewModel) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+        if (openPlaylistId == null && openBuiltIn == null) {
+            FloatingActionButton(
+                onClick = { showCreateDialog = true },
+                containerColor = colors.invertedBg,
+                contentColor = colors.invertedText,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 148.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Create Playlist")
             }
         }
     }

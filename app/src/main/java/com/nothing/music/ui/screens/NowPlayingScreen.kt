@@ -1,11 +1,14 @@
 package com.nothing.music.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
@@ -48,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,12 +68,14 @@ import androidx.compose.ui.unit.sp
 import com.nothing.music.domain.SmartShuffleEngine
 import com.nothing.music.playback.RepeatState
 import com.nothing.music.ui.MainViewModel
+import com.nothing.music.ui.components.CanvasLoopVisual
 import com.nothing.music.ui.components.DotGridBackground
 import com.nothing.music.ui.components.DotMatrixPlayButton
 import com.nothing.music.ui.components.DottedSeekBar
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.formatDuration
 import com.nothing.music.ui.components.rememberTapFeedback
+import com.nothing.music.ui.components.springBounceClickable
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
 import com.nothing.music.ui.theme.SpaceMonoFont
@@ -82,9 +90,11 @@ fun NowPlayingScreen(
     onOpenLyrics: () -> Unit
 ) {
     val colors = LocalNothingColors.current
+    val context = LocalContext.current
     val playback by vm.playbackState.collectAsState()
     val settings by vm.settings.collectAsState()
     val playlists by vm.playlists.collectAsState()
+    val allSongs by vm.allSongs.collectAsState()
     val tap = rememberTapFeedback(settings.hapticsEnabled, settings.clickSoundEnabled)
 
     val song = playback.currentSong
@@ -97,6 +107,12 @@ fun NowPlayingScreen(
     var showAddPlaylist by remember { mutableStateOf(false) }
     var showTagEditor by remember { mutableStateOf(false) }
 
+    val isLossless = remember(song?.path, song?.mimeType) {
+        val ext = song?.path?.substringAfterLast(".", "")?.lowercase() ?: ""
+        ext in setOf("flac", "wav", "alac", "ape", "aiff", "wv") ||
+            (song?.mimeType?.contains("flac", true) == true)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -108,6 +124,9 @@ fun NowPlayingScreen(
             }
     ) {
         DotGridBackground()
+        if (settings.showCanvasVisuals) {
+            CanvasLoopVisual(isPlaying = playback.isPlaying, modifier = Modifier.fillMaxSize())
+        }
 
         Column(
             modifier = Modifier
@@ -126,47 +145,84 @@ fun NowPlayingScreen(
                 IconButton(onClick = { tap(); onMinimize() }) {
                     Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Minimize", tint = colors.textPrimary)
                 }
-                Text(
-                    text = if (playback.smartShuffle) "NOW PLAYING // SMART" else "NOW PLAYING",
-                    fontFamily = SpaceMonoFont,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.6.sp,
-                    color = colors.textSecondary
-                )
-                Box {
-                    IconButton(onClick = { tap(); showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = colors.textPrimary)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (playback.smartShuffle) "NOW PLAYING // SMART" else "NOW PLAYING",
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.6.sp,
+                        color = colors.textSecondary
+                    )
+                    if (isLossless || settings.spatialAudioEnabled) {
+                        Spacer(Modifier.height(2.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (isLossless) {
+                                Text("LOSSLESS", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 8.sp, color = colors.textPrimary)
+                            }
+                            if (settings.spatialAudioEnabled) {
+                                Text(
+                                    if (playback.isSpatialAudioHardwareSupported) "SPATIAL // ATMOS" else "SPATIAL",
+                                    fontFamily = SpaceMonoFont,
+                                    fontSize = 8.sp,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
                     }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                        modifier = Modifier.background(colors.surfaceElevated).border(1.dp, colors.border)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("A-B LOOP (${if (playback.abLoopEndMs != null) "ACTIVE" else if (playback.abLoopStartMs != null) "SET B" else "OFF"})", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
-                            onClick = { showMenu = false; vm.toggleAbLoop() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("SPEED (${playback.playbackSpeed}x)", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
-                            onClick = { showMenu = false; showSpeedDialog = true }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
-                            onClick = { showMenu = false; showSleepDialog = true }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
-                            onClick = { showMenu = false; showEq = true }
-                        )
-                        if (song != null) {
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        tap()
+                        runCatching { context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)) }
+                            .onFailure { vm.showMessage("CAST SETTINGS UNAVAILABLE") }
+                    }) {
+                        Icon(Icons.Default.Cast, contentDescription = "Cast / Output", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+                    }
+                    Box {
+                        IconButton(onClick = { tap(); showMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = colors.textPrimary)
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            modifier = Modifier.background(colors.surfaceElevated).border(1.dp, colors.border)
+                        ) {
+                            if (song != null) {
+                                DropdownMenuItem(
+                                    text = { Text("START STATION", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                    onClick = { showMenu = false; vm.startStation(song) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("PIN SONG", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                    onClick = { showMenu = false; vm.pinItem("SONG:${song.id}", "SONG", song.id, song.title, song.artist, song.albumId) }
+                                )
+                            }
                             DropdownMenuItem(
-                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
-                                onClick = { showMenu = false; showAddPlaylist = true }
+                                text = { Text("A-B LOOP (${if (playback.abLoopEndMs != null) "ACTIVE" else if (playback.abLoopStartMs != null) "SET B" else "OFF"})", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                onClick = { showMenu = false; vm.toggleAbLoop() }
                             )
                             DropdownMenuItem(
-                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
-                                onClick = { showMenu = false; showTagEditor = true }
+                                text = { Text("SPEED (${playback.playbackSpeed}x)", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                onClick = { showMenu = false; showSpeedDialog = true }
                             )
+                            DropdownMenuItem(
+                                text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                onClick = { showMenu = false; showSleepDialog = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                onClick = { showMenu = false; showEq = true }
+                            )
+                            if (song != null) {
+                                DropdownMenuItem(
+                                    text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                    onClick = { showMenu = false; showAddPlaylist = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary) },
+                                    onClick = { showMenu = false; showTagEditor = true }
+                                )
+                            }
                         }
                     }
                 }
@@ -174,7 +230,6 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.weight(0.5f))
 
-            // Artwork with shared element
             with(sharedTransitionScope) {
                 MonochromeArtwork(
                     albumId = song?.albumId ?: 0L,
@@ -193,9 +248,28 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.weight(0.6f))
 
-            // Title + Artist + Favorite
+            // Title + Artist (Swipe right = skip next, swipe left = previous) + Favorite
+            var titleSwipeX by remember { mutableFloatStateOf(0f) }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { titleSwipeX = 0f },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                titleSwipeX += dragAmount
+                            },
+                            onDragEnd = {
+                                if (titleSwipeX > 65f) {
+                                    tap(); vm.next()
+                                } else if (titleSwipeX < -65f) {
+                                    tap(); vm.previous()
+                                }
+                                titleSwipeX = 0f
+                            }
+                        )
+                    },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -231,7 +305,6 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Dotted Seekbar + Timestamps
             DottedSeekBar(
                 positionMs = playback.positionMs,
                 durationMs = playback.durationMs,
@@ -243,12 +316,7 @@ fun NowPlayingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = formatDuration(playback.positionMs),
-                    fontFamily = DotMatrixFont,
-                    fontSize = 12.sp,
-                    color = colors.textSecondary
-                )
+                Text(formatDuration(playback.positionMs), fontFamily = DotMatrixFont, fontSize = 12.sp, color = colors.textSecondary)
                 if (playback.sleepTimerRemainingSec != null) {
                     Text(
                         text = "SLEEP ${playback.sleepTimerRemainingSec!! / 60}:${"%02d".format(playback.sleepTimerRemainingSec!! % 60)}",
@@ -257,30 +325,23 @@ fun NowPlayingScreen(
                         color = colors.textPrimary
                     )
                 }
-                Text(
-                    text = formatDuration(playback.durationMs),
-                    fontFamily = DotMatrixFont,
-                    fontSize = 12.sp,
-                    color = colors.textSecondary
-                )
+                Text(formatDuration(playback.durationMs), fontFamily = DotMatrixFont, fontSize = 12.sp, color = colors.textSecondary)
             }
 
             Spacer(Modifier.height(22.dp))
 
-            // Primary Transport Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { tap(); vm.toggleNormalShuffle() }) {
-                    Icon(
-                        Icons.Default.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (playback.normalShuffle) colors.textPrimary else colors.textMuted
-                    )
+                    Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (playback.normalShuffle) colors.textPrimary else colors.textMuted)
                 }
-                IconButton(onClick = { tap(); vm.previous() }, modifier = Modifier.size(48.dp)) {
+                Box(
+                    modifier = Modifier.size(48.dp).springBounceClickable { tap(); vm.previous() },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = colors.textPrimary, modifier = Modifier.size(32.dp))
                 }
                 DotMatrixPlayButton(
@@ -288,7 +349,10 @@ fun NowPlayingScreen(
                     onClick = { tap(); vm.togglePlayPause() },
                     size = 72.dp
                 )
-                IconButton(onClick = { tap(); vm.next() }, modifier = Modifier.size(48.dp)) {
+                Box(
+                    modifier = Modifier.size(48.dp).springBounceClickable { tap(); vm.next() },
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = colors.textPrimary, modifier = Modifier.size(32.dp))
                 }
                 IconButton(onClick = { tap(); vm.cycleRepeatMode() }) {
@@ -302,7 +366,6 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Secondary Row: Smart Shuffle, Lyrics, Queue
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -313,33 +376,15 @@ fun NowPlayingScreen(
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (playback.smartShuffle) colors.invertedBg else colors.surface)
                         .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                        .clickable { tap(); vm.toggleSmartShuffle() }
+                        .springBounceClickable { tap(); vm.toggleSmartShuffle() }
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = if (playback.smartShuffle) colors.invertedText else colors.textSecondary,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = if (playback.smartShuffle) colors.invertedText else colors.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        "SMART",
-                        fontFamily = SpaceMonoFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        color = if (playback.smartShuffle) colors.invertedText else colors.textSecondary
-                    )
+                    Text("SMART", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = if (playback.smartShuffle) colors.invertedText else colors.textSecondary)
                     Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Default.Info,
-                        contentDescription = "Smart shuffle info",
-                        tint = if (playback.smartShuffle) colors.invertedText else colors.textMuted,
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clickable { showSmartInfo = true }
-                    )
+                    Icon(Icons.Default.Info, contentDescription = "Smart shuffle info", tint = if (playback.smartShuffle) colors.invertedText else colors.textMuted, modifier = Modifier.size(14.dp).clickable { showSmartInfo = true })
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,7 +392,7 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                            .clickable { tap(); onOpenLyrics() }
+                            .springBounceClickable { tap(); onOpenLyrics() }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -359,7 +404,7 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                            .clickable { tap(); showQueue = true }
+                            .springBounceClickable { tap(); showQueue = true }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -377,7 +422,17 @@ fun NowPlayingScreen(
         QueueSheet(
             queue = playback.queue,
             currentIndex = playback.currentIndex,
+            allSongs = allSongs,
             grayscale = settings.grayscaleArtwork,
+            normalShuffle = playback.normalShuffle,
+            smartShuffle = playback.smartShuffle,
+            repeatState = playback.repeatState,
+            autoPlayEnabled = settings.autoPlayEnabled,
+            onToggleShuffle = { vm.toggleNormalShuffle() },
+            onToggleSmartShuffle = { vm.toggleSmartShuffle() },
+            onCycleRepeat = { vm.cycleRepeatMode() },
+            onToggleAutoPlay = { vm.setAutoPlay(!settings.autoPlayEnabled) },
+            onAddToQueue = { vm.addToQueue(it) },
             onJumpTo = { vm.jumpToQueueIndex(it) },
             onRemove = { vm.removeFromQueue(it) },
             onMove = { f, t -> vm.moveQueueItem(f, t) },
@@ -392,9 +447,7 @@ fun NowPlayingScreen(
             containerColor = colors.surface,
             title = { Text("SMART SHUFFLE LOGIC", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary) },
             text = { Text(SmartShuffleEngine.EXPLANATION_TEXT, fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textSecondary, lineHeight = 17.sp) },
-            confirmButton = {
-                TextButton(onClick = { showSmartInfo = false }) { Text("GOT IT", fontFamily = SpaceMonoFont, color = colors.textPrimary) }
-            }
+            confirmButton = { TextButton(onClick = { showSmartInfo = false }) { Text("GOT IT", fontFamily = SpaceMonoFont, color = colors.textPrimary) } }
         )
     }
 
@@ -411,11 +464,7 @@ fun NowPlayingScreen(
                             fontFamily = SpaceMonoFont,
                             fontSize = 12.sp,
                             color = colors.textPrimary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                                .clickable { vm.setSleepTimer(mins); showSleepDialog = false }
-                                .padding(12.dp)
+                            modifier = Modifier.fillMaxWidth().border(1.dp, colors.border, RoundedCornerShape(8.dp)).clickable { vm.setSleepTimer(mins); showSleepDialog = false }.padding(12.dp)
                         )
                     }
                 }
@@ -438,20 +487,12 @@ fun NowPlayingScreen(
                     colors = SliderDefaults.colors(thumbColor = colors.textPrimary, activeTrackColor = colors.textPrimary)
                 )
             },
-            confirmButton = {
-                TextButton(onClick = { showSpeedDialog = false }) { Text("DONE", fontFamily = SpaceMonoFont, color = colors.textPrimary) }
-            }
+            confirmButton = { TextButton(onClick = { showSpeedDialog = false }) { Text("DONE", fontFamily = SpaceMonoFont, color = colors.textPrimary) } }
         )
     }
 
     if (showEq) {
-        EqualizerSheet(
-            vm = vm,
-            initialEnabled = settings.eqEnabled,
-            initialBands = settings.eqBands,
-            audioSessionId = playback.audioSessionId,
-            onDismiss = { showEq = false }
-        )
+        EqualizerSheet(vm = vm, initialEnabled = settings.eqEnabled, initialBands = settings.eqBands, audioSessionId = playback.audioSessionId, onDismiss = { showEq = false })
     }
 
     if (showAddPlaylist && song != null) {

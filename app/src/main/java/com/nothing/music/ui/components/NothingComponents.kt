@@ -10,7 +10,14 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -165,7 +172,7 @@ fun NothingOutlinedCard(
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.springBounceClickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(cornerRadius),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
@@ -560,4 +567,62 @@ fun formatDuration(ms: Long): String {
     val min = totalSec / 60L
     val sec = totalSec % 60L
     return "%02d:%02d".format(min, sec)
+}
+
+fun Modifier.springBounceClickable(onClick: () -> Unit): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "springBounce"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick
+        )
+}
+
+@Composable
+fun CanvasLoopVisual(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNothingColors.current
+    val transition = rememberInfiniteTransition(label = "canvasLoop")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "canvasPhase"
+    )
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val rings = 4
+        for (r in 1..rings) {
+            val baseRadius = size.minDimension * (0.14f * r)
+            val dots = 12 * r
+            for (d in 0 until dots) {
+                val angle = (d.toFloat() / dots) * 2f * PI.toFloat() + (if (isPlaying) phase * (if (r % 2 == 0) 1f else -1f) * 0.4f else 0f)
+                val pulse = if (isPlaying) sin(phase * 2f + d * 0.5f) * 4.dp.toPx() else 0f
+                val px = cx + kotlin.math.cos(angle) * (baseRadius + pulse)
+                val py = cy + sin(angle) * (baseRadius + pulse)
+                drawCircle(
+                    color = colors.textPrimary.copy(alpha = 0.08f + (if (isPlaying) 0.06f else 0f)),
+                    radius = 1.6.dp.toPx(),
+                    center = Offset(px, py)
+                )
+            }
+        }
+    }
 }

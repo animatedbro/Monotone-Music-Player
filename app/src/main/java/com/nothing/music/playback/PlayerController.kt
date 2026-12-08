@@ -2,6 +2,8 @@ package com.nothing.music.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioManager
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
@@ -43,7 +45,8 @@ data class PlaybackUiState(
     val abLoopStartMs: Long? = null,
     val abLoopEndMs: Long? = null,
     val sleepTimerRemainingSec: Int? = null,
-    val audioSessionId: Int = 0
+    val audioSessionId: Int = 0,
+    val isSpatialAudioHardwareSupported: Boolean = false
 )
 
 class PlayerController(
@@ -78,7 +81,12 @@ class PlayerController(
                     override fun onIsPlayingChanged(isPlaying: Boolean) = syncFromController()
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = syncFromController()
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = syncFromController()
-                    override fun onPlaybackStateChanged(playbackState: Int) = syncFromController()
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        syncFromController()
+                        if (playbackState == Player.STATE_ENDED) {
+                            scope.launch { triggerAutoPlayIfEnabled() }
+                        }
+                    }
                     override fun onRepeatModeChanged(repeatMode: Int) = syncFromController()
                     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = syncFromController()
                 })
@@ -174,7 +182,7 @@ class PlayerController(
         }
     }
 
-    fun playQueue(songs: List<SongEntity>, startIndex: Int = 0, shuffle: Boolean = false) {
+    fun playQueue(songs: List<SongEntity>, startIndex: Int = 0, shuffle: Boolean = false, isAlbumPlayback: Boolean = false) {
         val ctrl = controller ?: return
         if (songs.isEmpty()) return
         songLookup = songLookup + songs.associateBy { it.id }
@@ -183,6 +191,8 @@ class PlayerController(
         ctrl.setMediaItems(finalQueue.map { it.toMediaItem() }, idx, 0L)
         ctrl.prepare()
         ctrl.play()
+        val albumBundle = Bundle().apply { putBoolean("isAlbum", isAlbumPlayback) }
+        ctrl.sendCustomCommand(SessionCommand(PlaybackService.CMD_SET_ALBUM_MODE, Bundle.EMPTY), albumBundle)
         syncFromController()
     }
 
@@ -362,6 +372,32 @@ class PlayerController(
         scope.launch { prefs.setEq(enabled, bands) }
     }
 
+    private suspend fun triggerAutoPlayIfEnabled() {
+        val ctrl = controller ?: return
+        val settings = prefs.getSettingsOnce()
+        if (!settings.autoPlayEnabled || ctrl.repeatMode != Player.REPEAT_MODE_OFF) return
+        val current = _state.value.currentSong ?: return
+        val all = songDao.getAllSongsOnce()
+        val recs = SmartShuffleEngine.buildSmartQueue(all, current).drop(1).take(12)
+        if (recs.isNotEmpty()) {
+            songLookup = songLookup + recs.associateBy { it.id }
+            val startIdx = ctrl.mediaItemCount
+            ctrl.addMediaItems(recs.map { it.toMediaItem() })
+            ctrl.seekToDefaultPosition(startIdx)
+            ctrl.play()
+            syncFromController()
+        }
+    }
+
+    fun startStation(seed: SongEntity, allSongs: List<SongEntity>) {
+        val stationQueue = SmartShuffleEngine.buildSmartQueue(allSongs, seed)
+        playQueue(stationQueue, 0, shuffle = false, isAlbumPlayback = false)
+    }
+
+    fun refreshAudioFx() {
+        controller?.sendCustomCommand(SessionCommand(PlaybackService.CMD_REFRESH_AUDIO_FX, Bundle.EMPTY), Bundle.EMPTY)
+    }
+
     private fun fetchAudioSessionId() {
         val ctrl = controller ?: return
         val future = ctrl.sendCustomCommand(
@@ -372,7 +408,11 @@ class PlayerController(
             runCatching {
                 val res = future.get()
                 val sid = res.extras.getInt("audioSessionId", 0)
-                _state.value = _state.value.copy(audioSessionId = sid)
+                val spatialSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                    am?.spatializer?.isAvailable == true
+                } else false
+                _state.value = _state.value.copy(audioSessionId = sid, isSpatialAudioHardwareSupported = spatialSupported)
             }
         }, ContextCompat.getMainExecutor(context))
     }

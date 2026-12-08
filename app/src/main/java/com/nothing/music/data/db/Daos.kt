@@ -216,3 +216,18 @@ interface ListeningEventDao {
     @Query("DELETE FROM listening_events")
     suspend fun clearAll()
 }
+
+@Dao
+interface PinnedItemDao {
+    @Query("SELECT * FROM pinned_items ORDER BY pinnedAt ASC LIMIT 6")
+    fun observePins(): Flow<List<PinnedItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM pinned_items")
+    suspend fun getPinCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(pin: PinnedItemEntity)
+
+    @Query("DELETE FROM pinned_items WHERE pinKey = :pinKey")
+    suspend fun delete(pinKey: String)
+}

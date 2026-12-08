@@ -17,21 +17,34 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
-enum class ThemeMode { SYSTEM, DARK, LIGHT }
+enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
 enum class SortField { TITLE, ARTIST, DATE_ADDED, DURATION, PLAY_COUNT }
+enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
+enum class PinAction { PLAY, SHUFFLE, OPEN }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = false,
     val grayscaleArtwork: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val musicHapticsEnabled: Boolean = false,
     val clickSoundEnabled: Boolean = false,
-    val crossfadeMs: Int = 0,
+    val transitionMode: TransitionMode = TransitionMode.STANDARD,
+    val crossfadeMs: Int = 3000,
+    val autoMixEffectsEnabled: Boolean = true,
     val gaplessEnabled: Boolean = true,
+    val autoPlayEnabled: Boolean = true,
+    val spatialAudioEnabled: Boolean = true,
     val defaultPlaybackSpeed: Float = 1.0f,
     val autoFetchLyrics: Boolean = false,
     val lyricsFontSizeSp: Float = 24f,
+    val showPronunciation: Boolean = false,
+    val showCanvasVisuals: Boolean = true,
     val scanFolders: Set<String> = emptySet(),
     val excludedFolders: Set<String> = emptySet(),
+    val multiArtistParsing: Boolean = true,
+    val libraryTabsOrder: List<String> = listOf("SONGS", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS"),
+    val pinDefaultAction: PinAction = PinAction.OPEN,
     val sortField: SortField = SortField.TITLE,
     val sortAscending: Boolean = true,
     val smartShuffleEnabled: Boolean = false,
@@ -51,16 +64,27 @@ class UserPreferences(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val MUSIC_HAPTICS = booleanPreferencesKey("music_haptics")
         val CLICK_SOUND = booleanPreferencesKey("click_sound")
+        val TRANSITION_MODE = stringPreferencesKey("transition_mode")
         val CROSSFADE_MS = intPreferencesKey("crossfade_ms")
+        val AUTOMIX_FX = booleanPreferencesKey("automix_fx")
         val GAPLESS = booleanPreferencesKey("gapless")
+        val AUTO_PLAY = booleanPreferencesKey("auto_play")
+        val SPATIAL_AUDIO = booleanPreferencesKey("spatial_audio")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
         val AUTO_FETCH_LYRICS = booleanPreferencesKey("auto_fetch_lyrics")
         val LYRICS_FONT_SIZE = floatPreferencesKey("lyrics_font_size")
+        val SHOW_PRONUNCIATION = booleanPreferencesKey("show_pronunciation")
+        val SHOW_CANVAS_VISUALS = booleanPreferencesKey("show_canvas_visuals")
         val SCAN_FOLDERS = stringSetPreferencesKey("scan_folders")
         val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
+        val MULTI_ARTIST = booleanPreferencesKey("multi_artist")
+        val LIBRARY_TABS = stringPreferencesKey("library_tabs")
+        val PIN_ACTION = stringPreferencesKey("pin_action")
         val SORT_FIELD = stringPreferencesKey("sort_field")
         val SORT_ASC = booleanPreferencesKey("sort_asc")
         val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
@@ -76,20 +100,35 @@ class UserPreferences(private val context: Context) {
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
         val sort = prefs[Keys.SORT_FIELD]?.let { runCatching { SortField.valueOf(it) }.getOrNull() } ?: SortField.TITLE
+        val trans = prefs[Keys.TRANSITION_MODE]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() } ?: TransitionMode.STANDARD
+        val pinAct = prefs[Keys.PIN_ACTION]?.let { runCatching { PinAction.valueOf(it) }.getOrNull() } ?: PinAction.OPEN
+        val tabs = prefs[Keys.LIBRARY_TABS]?.split(",")?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+            ?: listOf("SONGS", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS")
         val eqBands = prefs[Keys.EQ_BANDS]?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 5 }
             ?: listOf(0, 0, 0, 0, 0)
         AppSettings(
             themeMode = theme,
+            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
+            musicHapticsEnabled = prefs[Keys.MUSIC_HAPTICS] ?: false,
             clickSoundEnabled = prefs[Keys.CLICK_SOUND] ?: false,
-            crossfadeMs = prefs[Keys.CROSSFADE_MS] ?: 0,
+            transitionMode = trans,
+            crossfadeMs = prefs[Keys.CROSSFADE_MS] ?: 3000,
+            autoMixEffectsEnabled = prefs[Keys.AUTOMIX_FX] ?: true,
             gaplessEnabled = prefs[Keys.GAPLESS] ?: true,
+            autoPlayEnabled = prefs[Keys.AUTO_PLAY] ?: true,
+            spatialAudioEnabled = prefs[Keys.SPATIAL_AUDIO] ?: true,
             defaultPlaybackSpeed = prefs[Keys.PLAYBACK_SPEED] ?: 1.0f,
             autoFetchLyrics = prefs[Keys.AUTO_FETCH_LYRICS] ?: false,
             lyricsFontSizeSp = prefs[Keys.LYRICS_FONT_SIZE] ?: 24f,
+            showPronunciation = prefs[Keys.SHOW_PRONUNCIATION] ?: false,
+            showCanvasVisuals = prefs[Keys.SHOW_CANVAS_VISUALS] ?: true,
             scanFolders = prefs[Keys.SCAN_FOLDERS] ?: emptySet(),
             excludedFolders = prefs[Keys.EXCLUDED_FOLDERS] ?: emptySet(),
+            multiArtistParsing = prefs[Keys.MULTI_ARTIST] ?: true,
+            libraryTabsOrder = tabs,
+            pinDefaultAction = pinAct,
             sortField = sort,
             sortAscending = prefs[Keys.SORT_ASC] ?: true,
             smartShuffleEnabled = prefs[Keys.SMART_SHUFFLE] ?: false,
@@ -104,10 +143,7 @@ class UserPreferences(private val context: Context) {
 
     suspend fun getResumeState(): PlaybackResumeState {
         val prefs = context.dataStore.data.first()
-        val queue = prefs[Keys.LAST_QUEUE_IDS]
-            ?.split(",")
-            ?.mapNotNull { it.toLongOrNull() }
-            ?: emptyList()
+        val queue = prefs[Keys.LAST_QUEUE_IDS]?.split(",")?.mapNotNull { it.toLongOrNull() } ?: emptyList()
         return PlaybackResumeState(
             lastSongId = prefs[Keys.LAST_SONG_ID] ?: -1L,
             lastPositionMs = prefs[Keys.LAST_POSITION_MS] ?: 0L,
@@ -123,92 +159,33 @@ class UserPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) {
-        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
-    }
+    suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[Keys.THEME_MODE] = mode.name } }
+    suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
+    suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }
+    suspend fun setHapticsEnabled(v: Boolean) { context.dataStore.edit { it[Keys.HAPTICS] = v } }
+    suspend fun setMusicHapticsEnabled(v: Boolean) { context.dataStore.edit { it[Keys.MUSIC_HAPTICS] = v } }
+    suspend fun setClickSoundEnabled(v: Boolean) { context.dataStore.edit { it[Keys.CLICK_SOUND] = v } }
+    suspend fun setTransitionMode(m: TransitionMode) { context.dataStore.edit { it[Keys.TRANSITION_MODE] = m.name } }
+    suspend fun setCrossfadeMs(ms: Int) { context.dataStore.edit { it[Keys.CROSSFADE_MS] = ms } }
+    suspend fun setAutoMixEffects(v: Boolean) { context.dataStore.edit { it[Keys.AUTOMIX_FX] = v } }
+    suspend fun setGaplessEnabled(v: Boolean) { context.dataStore.edit { it[Keys.GAPLESS] = v } }
+    suspend fun setAutoPlayEnabled(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_PLAY] = v } }
+    suspend fun setSpatialAudioEnabled(v: Boolean) { context.dataStore.edit { it[Keys.SPATIAL_AUDIO] = v } }
+    suspend fun setPlaybackSpeed(s: Float) { context.dataStore.edit { it[Keys.PLAYBACK_SPEED] = s } }
+    suspend fun setAutoFetchLyrics(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_FETCH_LYRICS] = v } }
+    suspend fun setLyricsFontSizeSp(s: Float) { context.dataStore.edit { it[Keys.LYRICS_FONT_SIZE] = s } }
+    suspend fun setShowPronunciation(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_PRONUNCIATION] = v } }
+    suspend fun setShowCanvasVisuals(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_CANVAS_VISUALS] = v } }
+    suspend fun setMultiArtistParsing(v: Boolean) { context.dataStore.edit { it[Keys.MULTI_ARTIST] = v } }
+    suspend fun setLibraryTabsOrder(tabs: List<String>) { context.dataStore.edit { it[Keys.LIBRARY_TABS] = tabs.joinToString(",") } }
+    suspend fun setPinDefaultAction(a: PinAction) { context.dataStore.edit { it[Keys.PIN_ACTION] = a.name } }
+    suspend fun setSort(f: SortField, asc: Boolean) { context.dataStore.edit { it[Keys.SORT_FIELD] = f.name; it[Keys.SORT_ASC] = asc } }
+    suspend fun setShuffleModes(n: Boolean, s: Boolean) { context.dataStore.edit { it[Keys.NORMAL_SHUFFLE] = n; it[Keys.SMART_SHUFFLE] = s } }
+    suspend fun setRepeatMode(m: Int) { context.dataStore.edit { it[Keys.REPEAT_MODE] = m } }
+    suspend fun setEq(e: Boolean, b: List<Int>) { context.dataStore.edit { it[Keys.EQ_ENABLED] = e; it[Keys.EQ_BANDS] = b.joinToString(",") } }
 
-    suspend fun setGrayscaleArtwork(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.GRAYSCALE_ART] = enabled }
-    }
-
-    suspend fun setHapticsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.HAPTICS] = enabled }
-    }
-
-    suspend fun setClickSoundEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.CLICK_SOUND] = enabled }
-    }
-
-    suspend fun setCrossfadeMs(ms: Int) {
-        context.dataStore.edit { it[Keys.CROSSFADE_MS] = ms }
-    }
-
-    suspend fun setGaplessEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.GAPLESS] = enabled }
-    }
-
-    suspend fun setPlaybackSpeed(speed: Float) {
-        context.dataStore.edit { it[Keys.PLAYBACK_SPEED] = speed }
-    }
-
-    suspend fun setAutoFetchLyrics(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.AUTO_FETCH_LYRICS] = enabled }
-    }
-
-    suspend fun setLyricsFontSizeSp(size: Float) {
-        context.dataStore.edit { it[Keys.LYRICS_FONT_SIZE] = size }
-    }
-
-    suspend fun addScanFolder(uriString: String) {
-        context.dataStore.edit { prefs ->
-            val current = prefs[Keys.SCAN_FOLDERS] ?: emptySet()
-            prefs[Keys.SCAN_FOLDERS] = current + uriString
-        }
-    }
-
-    suspend fun removeScanFolder(uriString: String) {
-        context.dataStore.edit { prefs ->
-            val current = prefs[Keys.SCAN_FOLDERS] ?: emptySet()
-            prefs[Keys.SCAN_FOLDERS] = current - uriString
-        }
-    }
-
-    suspend fun addExcludedFolder(pathOrUri: String) {
-        context.dataStore.edit { prefs ->
-            val current = prefs[Keys.EXCLUDED_FOLDERS] ?: emptySet()
-            prefs[Keys.EXCLUDED_FOLDERS] = current + pathOrUri
-        }
-    }
-
-    suspend fun removeExcludedFolder(pathOrUri: String) {
-        context.dataStore.edit { prefs ->
-            val current = prefs[Keys.EXCLUDED_FOLDERS] ?: emptySet()
-            prefs[Keys.EXCLUDED_FOLDERS] = current - pathOrUri
-        }
-    }
-
-    suspend fun setSort(field: SortField, ascending: Boolean) {
-        context.dataStore.edit {
-            it[Keys.SORT_FIELD] = field.name
-            it[Keys.SORT_ASC] = ascending
-        }
-    }
-
-    suspend fun setShuffleModes(normal: Boolean, smart: Boolean) {
-        context.dataStore.edit {
-            it[Keys.NORMAL_SHUFFLE] = normal
-            it[Keys.SMART_SHUFFLE] = smart
-        }
-    }
-
-    suspend fun setRepeatMode(mode: Int) {
-        context.dataStore.edit { it[Keys.REPEAT_MODE] = mode }
-    }
-
-    suspend fun setEq(enabled: Boolean, bands: List<Int>) {
-        context.dataStore.edit {
-            it[Keys.EQ_ENABLED] = enabled
-            it[Keys.EQ_BANDS] = bands.joinToString(",")
-        }
-    }
+    suspend fun addScanFolder(u: String) { context.dataStore.edit { it[Keys.SCAN_FOLDERS] = (it[Keys.SCAN_FOLDERS] ?: emptySet()) + u } }
+    suspend fun removeScanFolder(u: String) { context.dataStore.edit { it[Keys.SCAN_FOLDERS] = (it[Keys.SCAN_FOLDERS] ?: emptySet()) - u } }
+    suspend fun addExcludedFolder(p: String) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = (it[Keys.EXCLUDED_FOLDERS] ?: emptySet()) + p } }
+    suspend fun removeExcludedFolder(p: String) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = (it[Keys.EXCLUDED_FOLDERS] ?: emptySet()) - p } }
 }

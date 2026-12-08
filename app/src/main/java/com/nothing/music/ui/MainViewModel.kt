@@ -17,12 +17,15 @@ import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.lyrics.LrcLibResponse
 import com.nothing.music.data.prefs.AppSettings
 import com.nothing.music.data.prefs.SortField
+import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
+import com.nothing.music.data.prefs.TransitionMode
 import com.nothing.music.data.tags.TagEditRequest
 import com.nothing.music.data.tags.TagEditResult
 import com.nothing.music.domain.SearchEngine
 import com.nothing.music.domain.SearchResults
 import com.nothing.music.data.db.ListeningEventEntity
+import com.nothing.music.data.db.PinnedItemEntity
 import com.nothing.music.worker.BulkLyricsWorker
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +95,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val playlists: StateFlow<List<PlaylistWithCount>> = db.playlistDao().observePlaylistsWithCounts()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val pinnedItems: StateFlow<List<PinnedItemEntity>> = db.pinnedItemDao().observePins()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val dailyMixes: StateFlow<List<DailyMixEntity>> = db.dailyMixDao().observeDailyMixes()
@@ -191,9 +197,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Playback controls
-    fun playSongs(songs: List<SongEntity>, startIndex: Int = 0, shuffle: Boolean = false) {
-        c.playerController.playQueue(songs, startIndex, shuffle)
+    fun playSongs(songs: List<SongEntity>, startIndex: Int = 0, shuffle: Boolean = false, isAlbumPlayback: Boolean = false) {
+        c.playerController.playQueue(songs, startIndex, shuffle, isAlbumPlayback)
     }
+
+    fun startStation(seed: SongEntity) {
+        c.playerController.startStation(seed, allSongs.value)
+        _statusMessage.value = "STATION STARTED: ${seed.title.uppercase()}"
+    }
+
+    fun pinItem(pinKey: String, itemType: String, itemId: Long, title: String, subtitle: String, albumId: Long) {
+        viewModelScope.launch {
+            val count = db.pinnedItemDao().getPinCount()
+            if (count >= 6) {
+                _statusMessage.value = "MAX 6 PINNED ITEMS REACHED"
+                return@launch
+            }
+            db.pinnedItemDao().upsert(PinnedItemEntity(pinKey, itemType, itemId, title, subtitle, albumId))
+            _statusMessage.value = "PINNED: ${title.uppercase()}"
+        }
+    }
+
+    fun unpinItem(pinKey: String) {
+        viewModelScope.launch {
+            db.pinnedItemDao().delete(pinKey)
+        }
+    }
+
+    suspend fun getAllListeningEvents(): List<ListeningEventEntity> = db.listeningEventDao().getAllEventsOnce()
 
     fun playDailyMix(mix: DailyMixEntity, shuffle: Boolean = false) {
         val ids = mix.songIdsCsv.split(",").mapNotNull { it.toLongOrNull() }
@@ -388,6 +419,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Settings
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
+    fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
+    fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }
+    fun setTransitionMode(m: TransitionMode) = viewModelScope.launch { c.preferences.setTransitionMode(m) }
+    fun setAutoMixEffects(v: Boolean) = viewModelScope.launch { c.preferences.setAutoMixEffects(v) }
+    fun setAutoPlay(v: Boolean) = viewModelScope.launch { c.preferences.setAutoPlayEnabled(v) }
+    fun setSpatialAudio(v: Boolean) = viewModelScope.launch { c.preferences.setSpatialAudioEnabled(v); c.playerController.refreshAudioFx() }
+    fun setShowPronunciation(v: Boolean) = viewModelScope.launch { c.preferences.setShowPronunciation(v) }
+    fun setShowCanvasVisuals(v: Boolean) = viewModelScope.launch { c.preferences.setShowCanvasVisuals(v) }
+    fun setMultiArtistParsing(v: Boolean) = viewModelScope.launch { c.preferences.setMultiArtistParsing(v) }
+    fun setLibraryTabsOrder(tabs: List<String>) = viewModelScope.launch { c.preferences.setLibraryTabsOrder(tabs) }
+    fun setPinDefaultAction(a: PinAction) = viewModelScope.launch { c.preferences.setPinDefaultAction(a) }
     fun setGrayscaleArtwork(v: Boolean) = viewModelScope.launch { c.preferences.setGrayscaleArtwork(v) }
     fun setHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setHapticsEnabled(v) }
     fun setClickSound(v: Boolean) = viewModelScope.launch { c.preferences.setClickSoundEnabled(v) }

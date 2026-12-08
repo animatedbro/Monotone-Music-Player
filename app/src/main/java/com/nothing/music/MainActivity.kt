@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsState()
             var hasPermission by remember { mutableStateOf(checkAudioPermission()) }
 
-            NothingTheme(themeMode = settings.themeMode) {
+            NothingTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
                 if (hasPermission) {
                     LaunchedEffect(Unit) {
                         if (vm.allSongs.value.isEmpty()) {

@@ -17,18 +17,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,10 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nothing.music.data.db.ListeningEventEntity
+import com.nothing.music.domain.ShareCardRenderer
 import com.nothing.music.domain.StatsAggregator
 import com.nothing.music.ui.MainViewModel
 import com.nothing.music.ui.components.DotGridBackground
@@ -59,19 +67,42 @@ fun StatsScreen(
     onBack: () -> Unit
 ) {
     val colors = LocalNothingColors.current
+    val context = LocalContext.current
     val settings by vm.settings.collectAsState()
     val allSongs by vm.allSongs.collectAsState()
+    val playlists by vm.playlists.collectAsState()
     val availableMonths by vm.availableStatsMonths.collectAsState()
     val currentMonthKey = remember { YearMonth.now().toString() }
     val selectedMonth by vm.selectedStatsMonth.collectAsState()
-    val events by vm.selectedMonthEvents.collectAsState()
-    val playback by vm.playbackState.collectAsState()
+    val monthEvents by vm.selectedMonthEvents.collectAsState()
+    val currentSongId by vm.currentSongId.collectAsState()
+    val isPlaying by vm.isPlayingFlow.collectAsState()
+
+    var scopeTab by remember { mutableIntStateOf(0) } // 0 = MONTHLY, 1 = YEARLY REPLAY, 2 = ALL TIME
+    var allEvents by remember { mutableStateOf<List<ListeningEventEntity>>(emptyList()) }
+    LaunchedEffect(scopeTab, monthEvents.size) {
+        if (scopeTab > 0) allEvents = vm.getAllListeningEvents()
+    }
 
     var rankByPlays by remember { mutableStateOf(false) }
     var drillDown by remember { mutableStateOf<GroupDetail?>(null) }
 
-    val summary = remember(selectedMonth, events, rankByPlays) {
-        StatsAggregator.computeMonthlyStats(selectedMonth, events, rankByPlays)
+    val currentYear = remember { YearMonth.now().year.toString() }
+    val activeEvents = remember(scopeTab, monthEvents, allEvents, currentYear) {
+        when (scopeTab) {
+            0 -> monthEvents
+            1 -> allEvents.filter { it.monthKey.startsWith(currentYear) }
+            else -> allEvents
+        }
+    }
+    val periodLabel = when (scopeTab) {
+        0 -> runCatching { YearMonth.parse(selectedMonth).format(DateTimeFormatter.ofPattern("MMMM yyyy")).uppercase() }.getOrDefault(selectedMonth)
+        1 -> "REPLAY // $currentYear"
+        else -> "ALL TIME INSIGHTS"
+    }
+
+    val summary = remember(periodLabel, activeEvents, rankByPlays, playlists, settings.multiArtistParsing) {
+        StatsAggregator.computeStats(periodLabel, activeEvents, rankByPlays, playlists, settings.multiArtistParsing)
     }
 
     val monthsList = remember(availableMonths, currentMonthKey) {
@@ -88,8 +119,8 @@ fun StatsScreen(
                 title = d.title,
                 subtitle = d.subtitle,
                 songs = d.songs,
-                currentSongId = playback.currentSong?.id,
-                isPlaying = playback.isPlaying,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
                 grayscale = settings.grayscaleArtwork,
                 onBack = { drillDown = null },
                 onPlayAll = { vm.playSongs(d.songs, 0) },
@@ -107,57 +138,60 @@ fun StatsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
-                    }
-                    Text("STATS // MONTHLY", fontFamily = DotMatrixFont, fontSize = 20.sp, color = colors.textPrimary)
-                }
-
-                // Month Selector
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        enabled = currentMonthIdx < monthsList.lastIndex,
-                        onClick = {
-                            if (currentMonthIdx < monthsList.lastIndex) {
-                                vm.selectStatsMonth(monthsList[currentMonthIdx + 1])
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
                         }
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous month",
-                            tint = if (currentMonthIdx < monthsList.lastIndex) colors.textPrimary else colors.textMuted
-                        )
+                        Text("MONOTONE // INSIGHTS", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary)
                     }
-                    val displayMonth = runCatching {
-                        YearMonth.parse(selectedMonth).format(DateTimeFormatter.ofPattern("MMMM yyyy")).uppercase()
-                    }.getOrDefault(selectedMonth)
-                    Text(displayMonth, fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary)
-                    IconButton(
-                        enabled = currentMonthIdx > 0,
-                        onClick = {
-                            if (currentMonthIdx > 0) {
-                                vm.selectStatsMonth(monthsList[currentMonthIdx - 1])
-                            }
+                    if (activeEvents.isNotEmpty()) {
+                        IconButton(onClick = {
+                            ShareCardRenderer.saveAndShareInsightsCard(context, summary)
+                            vm.showMessage("SAVED & READY TO SHARE")
+                        }) {
+                            Icon(Icons.Default.Share, contentDescription = "Share Highlight", tint = colors.textPrimary)
                         }
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next month",
-                            tint = if (currentMonthIdx > 0) colors.textPrimary else colors.textMuted
-                        )
                     }
                 }
 
-                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    NothingSegmentedControl(
+                        items = listOf("MONTHLY", "REPLAY", "ALL TIME"),
+                        selectedIndex = scopeTab,
+                        onSelect = { scopeTab = it }
+                    )
+                }
+
+                if (scopeTab == 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            enabled = currentMonthIdx < monthsList.lastIndex,
+                            onClick = { if (currentMonthIdx < monthsList.lastIndex) vm.selectStatsMonth(monthsList[currentMonthIdx + 1]) }
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Prev", tint = if (currentMonthIdx < monthsList.lastIndex) colors.textPrimary else colors.textMuted)
+                        }
+                        Text(periodLabel, fontFamily = DotMatrixFont, fontSize = 16.sp, color = colors.textPrimary)
+                        IconButton(
+                            enabled = currentMonthIdx > 0,
+                            onClick = { if (currentMonthIdx > 0) vm.selectStatsMonth(monthsList[currentMonthIdx - 1]) }
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next", tint = if (currentMonthIdx > 0) colors.textPrimary else colors.textMuted)
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     NothingSegmentedControl(
                         items = listOf("BY TIME", "BY PLAYS"),
                         selectedIndex = if (rankByPlays) 1 else 0,
@@ -166,40 +200,30 @@ fun StatsScreen(
                 }
                 NothingHairlineDivider()
 
-                if (events.isEmpty()) {
+                if (activeEvents.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(32.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("NO DATA FOR THIS MONTH", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
+                        Text("NO DATA YET", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            "LISTEN TO TRACKS OFFLINE TO POPULATE MONTHLY STATS.",
-                            fontFamily = SpaceMonoFont,
-                            fontSize = 11.sp,
-                            color = colors.textSecondary
-                        )
+                        Text("LISTEN TO TRACKS OFFLINE TO POPULATE INSIGHTS.", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textSecondary)
                     }
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 140.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Summary Hero Numbers
+                        // Hero Card
                         item {
                             val totalHours = summary.totalListenedMs / 3_600_000L
                             val totalMins = (summary.totalListenedMs % 3_600_000L) / 60_000L
                             NothingOutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    Text("TOTAL LISTENING TIME", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                                    Text(summary.periodLabel, fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        "${totalHours}H ${"%02d".format(totalMins)}M",
-                                        fontFamily = DotMatrixFont,
-                                        fontSize = 34.sp,
-                                        color = colors.textPrimary
-                                    )
+                                    Text("${totalHours}H ${"%02d".format(totalMins)}M", fontFamily = DotMatrixFont, fontSize = 34.sp, color = colors.textPrimary)
                                     Spacer(Modifier.height(12.dp))
                                     NothingHairlineDivider(dotted = true)
                                     Spacer(Modifier.height(12.dp))
@@ -208,14 +232,31 @@ fun StatsScreen(
                                             Text("UNIQUE SONGS", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
                                             Text("${summary.uniqueSongsCount}", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
                                         }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("PLAYS", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
+                                            Text("${summary.totalPlays}", fontFamily = DotMatrixFont, fontSize = 22.sp, color = colors.textPrimary)
+                                        }
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text("PEAK DAY", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
-                                            Text(
-                                                "${summary.mostListenedDayLabel} · ${formatHoursMins(summary.mostListenedDayMs)}",
-                                                fontFamily = DotMatrixFont,
-                                                fontSize = 16.sp,
-                                                color = colors.textPrimary
-                                            )
+                                            Text("${summary.mostListenedDayLabel} · ${formatHoursMins(summary.mostListenedDayMs)}", fontFamily = DotMatrixFont, fontSize = 15.sp, color = colors.textPrimary)
+                                        }
+                                    }
+                                    if (summary.milestones.isNotEmpty()) {
+                                        Spacer(Modifier.height(12.dp))
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(summary.milestones) { badge ->
+                                                Text(
+                                                    badge,
+                                                    fontFamily = SpaceMonoFont,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 9.sp,
+                                                    color = colors.invertedText,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(colors.invertedBg)
+                                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -252,16 +293,13 @@ fun StatsScreen(
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     summary.topSongs.forEach { item ->
                                         Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    val s = allSongs.firstOrNull { it.id == item.songId }
-                                                    if (s != null) vm.playSongs(listOf(s), 0)
-                                                }
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                allSongs.firstOrNull { it.id == item.songId }?.let { vm.playSongs(listOf(it), 0) }
+                                            }
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text("0${item.rank}", fontFamily = DotMatrixFont, fontSize = 16.sp, color = colors.textSecondary, modifier = Modifier.width(28.dp))
-                                                MonochromeArtwork(albumId = item.albumId, grayscale = settings.grayscaleArtwork, modifier = Modifier.size(40.dp), cornerRadius = 8.dp)
+                                                MonochromeArtwork(albumId = item.albumId, grayscale = settings.grayscaleArtwork, thumbnailSizePx = 128, modifier = Modifier.size(40.dp), cornerRadius = 8.dp)
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(item.title, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -288,26 +326,55 @@ fun StatsScreen(
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     summary.topArtists.forEach { item ->
                                         Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    val matched = allSongs.filter {
-                                                        StatsAggregator.splitTags(it.artist).any { a -> a.equals(item.name, ignoreCase = true) }
-                                                    }
-                                                    if (matched.isNotEmpty()) {
-                                                        drillDown = GroupDetail(item.name, "${matched.size} TRACKS", matched)
-                                                    }
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                val matched = allSongs.filter {
+                                                    StatsAggregator.splitTags(it.artist, settings.multiArtistParsing).any { a -> a.equals(item.name, ignoreCase = true) }
                                                 }
+                                                if (matched.isNotEmpty()) drillDown = GroupDetail(item.name, "${matched.size} TRACKS", matched)
+                                            }
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text("0${item.rank}", fontFamily = DotMatrixFont, fontSize = 16.sp, color = colors.textSecondary, modifier = Modifier.width(28.dp))
-                                                MonochromeArtwork(albumId = item.albumId, grayscale = settings.grayscaleArtwork, seed = item.name.hashCode(), modifier = Modifier.size(36.dp), cornerRadius = 18.dp)
+                                                MonochromeArtwork(albumId = item.albumId, grayscale = settings.grayscaleArtwork, thumbnailSizePx = 128, seed = item.name.hashCode(), modifier = Modifier.size(36.dp), cornerRadius = 18.dp)
                                                 Spacer(Modifier.width(10.dp))
                                                 Text(item.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 Text(formatHoursMins(item.totalMs), fontFamily = DotMatrixFont, fontSize = 13.sp, color = colors.textPrimary)
                                             }
                                             Spacer(Modifier.height(6.dp))
                                             DottedStatBar(fraction = item.barFraction)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // TOP 5 ALBUMS
+                        if (summary.topAlbums.isNotEmpty()) {
+                            item {
+                                Text("TOP 5 ALBUMS", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary)
+                                Spacer(Modifier.height(8.dp))
+                                NothingOutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        summary.topAlbums.forEach { item ->
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().clickable {
+                                                    val matched = allSongs.filter { it.album.equals(item.name, ignoreCase = true) }
+                                                    if (matched.isNotEmpty()) drillDown = GroupDetail(item.name, item.artist, matched)
+                                                }
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("0${item.rank}", fontFamily = DotMatrixFont, fontSize = 16.sp, color = colors.textSecondary, modifier = Modifier.width(28.dp))
+                                                    MonochromeArtwork(albumId = item.albumId, grayscale = settings.grayscaleArtwork, thumbnailSizePx = 128, modifier = Modifier.size(36.dp), cornerRadius = 8.dp)
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(item.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(item.artist, fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary, maxLines = 1)
+                                                    }
+                                                    Text(formatHoursMins(item.totalMs), fontFamily = DotMatrixFont, fontSize = 13.sp, color = colors.textPrimary)
+                                                }
+                                                Spacer(Modifier.height(6.dp))
+                                                DottedStatBar(fraction = item.barFraction)
+                                            }
                                         }
                                     }
                                 }
@@ -322,16 +389,12 @@ fun StatsScreen(
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     summary.topGenres.forEach { item ->
                                         Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    val matched = allSongs.filter {
-                                                        StatsAggregator.splitTags(it.genre).any { g -> g.equals(item.name, ignoreCase = true) }
-                                                    }
-                                                    if (matched.isNotEmpty()) {
-                                                        drillDown = GroupDetail(item.name, "${matched.size} TRACKS", matched)
-                                                    }
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                val matched = allSongs.filter {
+                                                    StatsAggregator.splitTags(it.genre, settings.multiArtistParsing).any { g -> g.equals(item.name, ignoreCase = true) }
                                                 }
+                                                if (matched.isNotEmpty()) drillDown = GroupDetail(item.name, "${matched.size} TRACKS", matched)
+                                            }
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text("0${item.rank}", fontFamily = DotMatrixFont, fontSize = 16.sp, color = colors.textSecondary, modifier = Modifier.width(28.dp))

@@ -10,7 +10,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +93,7 @@ fun MainScreen(vm: MainViewModel) {
     SharedTransitionLayout {
         AnimatedContent(
             targetState = listOf(showLyrics, showNowPlaying, showSettings, showStats),
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+            transitionSpec = { (fadeIn(tween(200)) + scaleIn(initialScale = 0.95f, animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))) togetherWith fadeOut(tween(140)) },
             label = "mainOverlay"
         ) { stateList ->
             val lyricsOpen = stateList[0]
@@ -163,6 +168,23 @@ fun MainScreen(vm: MainViewModel) {
                                                 detectVerticalDragGestures { _, dragAmount ->
                                                     if (dragAmount < -20f) showNowPlaying = true
                                                 }
+                                            }
+                                            .pointerInput(Unit) {
+                                                var dragX = 0f
+                                                detectHorizontalDragGestures(
+                                                    onDragStart = { dragX = 0f },
+                                                    onHorizontalDrag = { change, amount ->
+                                                        change.consume()
+                                                        dragX += amount
+                                                    },
+                                                    onDragEnd = {
+                                                        if (dragX > 65f) {
+                                                            tap(); vm.next()
+                                                        } else if (dragX < -65f) {
+                                                            tap(); vm.previous()
+                                                        }
+                                                    }
+                                                )
                                             }
                                             .clickable { tap(); showNowPlaying = true }
                                             .padding(horizontal = 14.dp, vertical = 8.dp),

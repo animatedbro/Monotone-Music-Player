@@ -1,6 +1,7 @@
 package com.nothing.music.domain
 
 import com.nothing.music.data.db.ListeningEventEntity
+import com.nothing.music.data.db.PlaylistWithCount
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -25,6 +26,16 @@ data class TopArtistStat(
     val barFraction: Float
 )
 
+data class TopAlbumStat(
+    val rank: Int,
+    val name: String,
+    val artist: String,
+    val albumId: Long,
+    val totalMs: Long,
+    val playCount: Int,
+    val barFraction: Float
+)
+
 data class TopGenreStat(
     val rank: Int,
     val name: String,
@@ -35,21 +46,26 @@ data class TopGenreStat(
 )
 
 data class MonthlyStatsSummary(
-    val monthKey: String,
+    val periodLabel: String,
     val totalListenedMs: Long,
+    val totalPlays: Int,
     val uniqueSongsCount: Int,
     val mostListenedDayLabel: String,
     val mostListenedDayMs: Long,
     val topSongs: List<TopSongStat>,
     val topArtists: List<TopArtistStat>,
-    val topGenres: List<TopGenreStat>
+    val topAlbums: List<TopAlbumStat>,
+    val topGenres: List<TopGenreStat>,
+    val topPlaylists: List<PlaylistWithCount>,
+    val milestones: List<String>
 )
 
 object StatsAggregator {
     private val SPLIT_REGEX = Regex("\\s*(?:;|/|\\bfeat\\.?\\b|\\bft\\.?\\b|,|&)\\s*", RegexOption.IGNORE_CASE)
     private val DAY_FORMAT = DateTimeFormatter.ofPattern("dd MMM")
 
-    fun splitTags(raw: String): List<String> {
+    fun splitTags(raw: String, enableSplitting: Boolean = true): List<String> {
+        if (!enableSplitting) return listOf(raw.ifBlank { "Unknown" })
         val parts = raw.split(SPLIT_REGEX)
             .map { it.trim() }
             .filter { it.isNotBlank() }
@@ -57,28 +73,34 @@ object StatsAggregator {
         return if (parts.isEmpty()) listOf(raw.ifBlank { "Unknown" }) else parts
     }
 
-    fun computeMonthlyStats(
-        monthKey: String,
+    fun computeStats(
+        periodLabel: String,
         events: List<ListeningEventEntity>,
-        rankByPlays: Boolean
+        rankByPlays: Boolean,
+        playlists: List<PlaylistWithCount> = emptyList(),
+        multiArtistParsing: Boolean = true
     ): MonthlyStatsSummary {
         if (events.isEmpty()) {
             return MonthlyStatsSummary(
-                monthKey = monthKey,
+                periodLabel = periodLabel,
                 totalListenedMs = 0L,
+                totalPlays = 0,
                 uniqueSongsCount = 0,
                 mostListenedDayLabel = "—",
                 mostListenedDayMs = 0L,
                 topSongs = emptyList(),
                 topArtists = emptyList(),
-                topGenres = emptyList()
+                topAlbums = emptyList(),
+                topGenres = emptyList(),
+                topPlaylists = emptyList(),
+                milestones = emptyList()
             )
         }
 
         val totalMs = events.sumOf { it.listenedMs }
+        val totalPlays = events.sumOf { it.playCounted }
         val uniqueSongs = events.map { it.songId }.distinct().size
 
-        // Most listened day
         val byDay = events.groupBy { ev ->
             Instant.ofEpochMilli(ev.startTimestamp)
                 .atZone(ZoneId.systemDefault())
@@ -89,7 +111,7 @@ object StatsAggregator {
         val bestDayMs = bestDay?.value?.sumOf { it.listenedMs } ?: 0L
 
         // Top 5 Songs
-        val songGroups = events.groupBy { it.songId }.map { (sid, list) ->
+        val songGroups = events.groupBy { it.songId }.map { (_, list) ->
             val latest = list.maxByOrNull { it.endTimestamp }!!
             Triple(latest, list.sumOf { it.listenedMs }, list.sumOf { it.playCounted })
         }.sortedByDescending { (_, ms, plays) ->
@@ -114,13 +136,13 @@ object StatsAggregator {
             )
         }
 
-        // Top 5 Artists (split multi-artists, credit full time to each)
-        data class Acc(var name: String, var albumId: Long, var ms: Long, var plays: Int)
+        // Top 5 Artists
+        data class Acc(var name: String, var extra: String, var albumId: Long, var ms: Long, var plays: Int)
         val artistMap = linkedMapOf<String, Acc>()
         events.forEach { ev ->
-            splitTags(ev.artistSnapshot).forEach { artistName ->
+            splitTags(ev.artistSnapshot, multiArtistParsing).forEach { artistName ->
                 val key = artistName.lowercase()
-                val acc = artistMap.getOrPut(key) { Acc(artistName, ev.albumIdSnapshot, 0L, 0) }
+                val acc = artistMap.getOrPut(key) { Acc(artistName, "", ev.albumIdSnapshot, 0L, 0) }
                 acc.ms += ev.listenedMs
                 acc.plays += ev.playCounted
                 if (acc.albumId == 0L && ev.albumIdSnapshot != 0L) acc.albumId = ev.albumIdSnapshot
@@ -144,12 +166,41 @@ object StatsAggregator {
             )
         }
 
-        // Top 5 Genres (split multi-genres, credit full time to each)
+        // Top 5 Albums
+        val albumMap = linkedMapOf<String, Acc>()
+        events.forEach { ev ->
+            val alName = ev.albumSnapshot.ifBlank { "Unknown Album" }
+            val key = alName.lowercase()
+            val acc = albumMap.getOrPut(key) { Acc(alName, ev.artistSnapshot, ev.albumIdSnapshot, 0L, 0) }
+            acc.ms += ev.listenedMs
+            acc.plays += ev.playCounted
+            if (acc.albumId == 0L && ev.albumIdSnapshot != 0L) acc.albumId = ev.albumIdSnapshot
+        }
+        val albumSorted = albumMap.values.sortedByDescending {
+            if (rankByPlays) it.plays.toLong() * 1_000_000_000L + it.ms else it.ms
+        }.take(5)
+        val maxAlbumMetric = albumSorted.firstOrNull()?.let {
+            if (rankByPlays) it.plays.toFloat().coerceAtLeast(1f) else it.ms.toFloat().coerceAtLeast(1f)
+        } ?: 1f
+        val topAlbums = albumSorted.mapIndexed { idx, acc ->
+            val metric = if (rankByPlays) acc.plays.toFloat() else acc.ms.toFloat()
+            TopAlbumStat(
+                rank = idx + 1,
+                name = acc.name,
+                artist = acc.extra,
+                albumId = acc.albumId,
+                totalMs = acc.ms,
+                playCount = acc.plays,
+                barFraction = (metric / maxAlbumMetric).coerceIn(0.05f, 1f)
+            )
+        }
+
+        // Top 5 Genres
         val genreMap = linkedMapOf<String, Acc>()
         events.forEach { ev ->
-            splitTags(ev.genreSnapshot).forEach { genreName ->
+            splitTags(ev.genreSnapshot, multiArtistParsing).forEach { genreName ->
                 val key = genreName.lowercase()
-                val acc = genreMap.getOrPut(key) { Acc(genreName, 0L, 0L, 0) }
+                val acc = genreMap.getOrPut(key) { Acc(genreName, "", 0L, 0L, 0) }
                 acc.ms += ev.listenedMs
                 acc.plays += ev.playCounted
             }
@@ -173,15 +224,32 @@ object StatsAggregator {
             )
         }
 
+        val hours = totalMs / 3_600_000L
+        val milestones = buildList {
+            if (hours >= 100) add("100+ HOURS CLUB")
+            else if (hours >= 25) add("25+ HOURS LISTENED")
+            else if (hours >= 5) add("5+ HOURS LISTENED")
+            if (uniqueSongs >= 100) add("100+ UNIQUE TRACKS")
+            else if (uniqueSongs >= 25) add("25+ UNIQUE TRACKS")
+            if (byDay.size >= 14) add("${byDay.size} ACTIVE DAYS")
+            if (totalPlays >= 50) add("$totalPlays TRACK PLAYS")
+        }
+
+        val topPlaylists = playlists.sortedByDescending { it.songCount }.take(3)
+
         return MonthlyStatsSummary(
-            monthKey = monthKey,
+            periodLabel = periodLabel,
             totalListenedMs = totalMs,
+            totalPlays = totalPlays,
             uniqueSongsCount = uniqueSongs,
             mostListenedDayLabel = bestDayLabel,
             mostListenedDayMs = bestDayMs,
             topSongs = topSongs,
             topArtists = topArtists,
-            topGenres = topGenres
+            topAlbums = topAlbums,
+            topGenres = topGenres,
+            topPlaylists = topPlaylists,
+            milestones = milestones
         )
     }
 }

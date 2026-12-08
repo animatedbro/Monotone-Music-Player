@@ -1,12 +1,21 @@
 package com.nothing.music.playback
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.media.audiofx.Equalizer
+import android.media.audiofx.PresetReverb
+import android.media.audiofx.Virtualizer
+import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -19,6 +28,8 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.nothing.music.MainActivity
 import com.nothing.music.NothingMusicApp
+import com.nothing.music.data.prefs.TransitionMode
+import com.nothing.music.widget.MonotoneWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,10 +45,14 @@ class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
     private var equalizer: Equalizer? = null
+    private var virtualizer: Virtualizer? = null
+    private var presetReverb: PresetReverb? = null
     private var listeningTracker: ListeningTracker? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var monitorJob: Job? = null
+    private var hapticsJob: Job? = null
+    @Volatile private var isAlbumPlayback: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
@@ -49,6 +64,7 @@ class PlaybackService : MediaSessionService() {
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
             .build()
 
         val exo = ExoPlayer.Builder(this, renderersFactory)
@@ -63,15 +79,21 @@ class PlaybackService : MediaSessionService() {
         exo.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) saveResumeSnapshot(exo, app)
+                pushWidgetState(exo)
+                updateMusicHaptics(exo, app)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                pushWidgetState(exo)
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                attachEqualizer(audioSessionId, app)
+                attachAudioEffects(audioSessionId, app)
             }
         })
 
         player = exo
-        attachEqualizer(exo.audioSessionId, app)
+        attachAudioEffects(exo.audioSessionId, app)
 
         val sessionActivityPendingIntent = PendingIntent.getActivity(
             this,
@@ -101,27 +123,50 @@ class PlaybackService : MediaSessionService() {
                             }
                             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, resultBundle))
                         }
+                        CMD_SET_ALBUM_MODE -> {
+                            isAlbumPlayback = args.getBoolean("isAlbum", false)
+                        }
+                        CMD_REFRESH_AUDIO_FX -> {
+                            serviceScope.launch {
+                                val settings = app.container.preferences.getSettingsOnce()
+                                applySpatialSettings(settings.spatialAudioEnabled)
+                                updateMusicHaptics(exo, app)
+                            }
+                        }
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
             })
             .build()
 
+        // Crossfade / AutoMix DJ transition & resume snapshot monitor
         monitorJob = serviceScope.launch {
             var lastSave = 0L
             while (isActive) {
-                delay(250L)
+                delay(200L)
                 val settings = app.container.preferences.getSettingsOnce()
-                if (exo.isPlaying && settings.crossfadeMs > 0 && exo.duration > 0L) {
+                val effectiveMode = if (settings.transitionMode == TransitionMode.AUTOMIX && isAlbumPlayback) {
+                    TransitionMode.STANDARD
+                } else settings.transitionMode
+
+                if (exo.isPlaying && effectiveMode != TransitionMode.STANDARD && exo.duration > 0L && exo.hasNextMediaItem()) {
+                    val windowMs = if (effectiveMode == TransitionMode.AUTOMIX) 6000L else settings.crossfadeMs.toLong()
                     val remaining = exo.duration - exo.currentPosition
-                    if (remaining in 1L..settings.crossfadeMs.toLong() && exo.hasNextMediaItem()) {
-                        val ratio = (remaining.toFloat() / settings.crossfadeMs.toFloat()).coerceIn(0.05f, 1f)
+                    if (windowMs > 0L && remaining in 1L..windowMs) {
+                        val ratio = (remaining.toFloat() / windowMs.toFloat()).coerceIn(0.08f, 1f)
                         exo.volume = ratio
-                    } else if (exo.volume < 1f) {
-                        exo.volume = (exo.volume + 0.15f).coerceAtMost(1f)
+                        if (effectiveMode == TransitionMode.AUTOMIX && settings.autoMixEffectsEnabled) {
+                            runCatching { presetReverb?.enabled = true }
+                            val stretchSpeed = (settings.defaultPlaybackSpeed * (1f + (1f - ratio) * 0.04f)).coerceIn(0.5f, 2.0f)
+                            exo.setPlaybackSpeed(stretchSpeed)
+                        }
+                    } else {
+                        if (exo.volume < 1f) exo.volume = (exo.volume + 0.15f).coerceAtMost(1f)
+                        runCatching { if (presetReverb?.enabled == true) presetReverb?.enabled = false }
                     }
-                } else if (exo.volume != 1f) {
-                    exo.volume = 1f
+                } else {
+                    if (exo.volume != 1f) exo.volume = 1f
+                    runCatching { if (presetReverb?.enabled == true) presetReverb?.enabled = false }
                 }
 
                 val now = System.currentTimeMillis()
@@ -129,6 +174,51 @@ class PlaybackService : MediaSessionService() {
                     lastSave = now
                     saveResumeSnapshot(exo, app)
                 }
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            MonotoneWidgetProvider.ACTION_PLAY_PAUSE -> {
+                player?.let { if (it.isPlaying) it.pause() else it.play() }
+            }
+            MonotoneWidgetProvider.ACTION_NEXT -> player?.seekToNextMediaItem()
+            MonotoneWidgetProvider.ACTION_PREV -> player?.seekToPreviousMediaItem()
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun pushWidgetState(exo: ExoPlayer) {
+        val meta = exo.currentMediaItem?.mediaMetadata
+        val title = meta?.title?.toString() ?: "MONOTONE"
+        val artist = meta?.artist?.toString() ?: "OFFLINE AUDIO"
+        MonotoneWidgetProvider.pushUpdate(this, title, artist, exo.isPlaying)
+    }
+
+    private fun updateMusicHaptics(exo: ExoPlayer, app: NothingMusicApp) {
+        hapticsJob?.cancel()
+        if (!exo.isPlaying) return
+        hapticsJob = serviceScope.launch {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            } ?: return@launch
+
+            var beatStep = 0
+            while (isActive && exo.isPlaying) {
+                val settings = app.container.preferences.getSettingsOnce()
+                if (settings.musicHapticsEnabled && vibrator.hasVibrator()) {
+                    val amp = if (beatStep % 2 == 0) 70 else 35
+                    val dur = if (beatStep % 4 == 0) 24L else 14L
+                    runCatching {
+                        vibrator.vibrate(VibrationEffect.createOneShot(dur, amp))
+                    }
+                    beatStep++
+                }
+                delay((480L / exo.playbackParameters.speed.coerceIn(0.5f, 2.0f)).toLong())
             }
         }
     }
@@ -144,14 +234,33 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private fun attachEqualizer(sessionId: Int, app: NothingMusicApp) {
+    private fun attachAudioEffects(sessionId: Int, app: NothingMusicApp) {
         if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == 0) return
         runCatching {
             equalizer?.release()
             equalizer = Equalizer(0, sessionId)
+            virtualizer?.release()
+            virtualizer = Virtualizer(0, sessionId)
+            presetReverb?.release()
+            presetReverb = PresetReverb(0, sessionId).apply {
+                preset = PresetReverb.PRESET_SMALLROOM
+                enabled = false
+            }
             serviceScope.launch {
                 val settings = app.container.preferences.getSettingsOnce()
                 applyEqBands(settings.eqEnabled, settings.eqBands.toIntArray())
+                applySpatialSettings(settings.spatialAudioEnabled)
+            }
+        }
+    }
+
+    private fun applySpatialSettings(enabled: Boolean) {
+        runCatching {
+            virtualizer?.let { v ->
+                v.enabled = enabled
+                if (enabled && v.strengthSupported) {
+                    v.setStrength(650.toShort())
+                }
             }
         }
     }
@@ -185,10 +294,13 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        hapticsJob?.cancel()
         listeningTracker?.release()
         monitorJob?.cancel()
         serviceScope.cancel()
         runCatching { equalizer?.release() }
+        runCatching { virtualizer?.release() }
+        runCatching { presetReverb?.release() }
         mediaSession?.run {
             player.release()
             release()
@@ -200,5 +312,7 @@ class PlaybackService : MediaSessionService() {
     companion object {
         const val CMD_APPLY_EQ = "com.nothing.music.APPLY_EQ"
         const val CMD_GET_AUDIO_SESSION = "com.nothing.music.GET_AUDIO_SESSION"
+        const val CMD_SET_ALBUM_MODE = "com.nothing.music.SET_ALBUM_MODE"
+        const val CMD_REFRESH_AUDIO_FX = "com.nothing.music.REFRESH_AUDIO_FX"
     }
 }
