@@ -242,4 +242,7 @@ interface ArtistCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: ArtistCacheEntity)
+
+    @Query("DELETE FROM artist_cache")
+    suspend fun clearAll()
 }

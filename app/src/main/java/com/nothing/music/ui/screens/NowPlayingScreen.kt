@@ -113,12 +113,12 @@ fun NowPlayingScreen(
     val song = playback.currentSong
     val (rawPrimary, rawSecondary) = rememberNowPlayingTones(song?.albumId ?: 0L)
     val topTone by animateColorAsState(
-        targetValue = if (settings.grayscaleArtwork) Color(0xFF181818) else rawPrimary,
+        targetValue = if (settings.artDrivenBackdrop) rawPrimary else Color(0xFF141414),
         animationSpec = tween(700),
         label = "topTone"
     )
     val bottomTone by animateColorAsState(
-        targetValue = if (settings.grayscaleArtwork) Color.Black else rawSecondary,
+        targetValue = if (settings.artDrivenBackdrop) rawSecondary else Color.Black,
         animationSpec = tween(700),
         label = "bottomTone"
     )

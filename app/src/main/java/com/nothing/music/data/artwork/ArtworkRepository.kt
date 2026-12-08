@@ -18,6 +18,12 @@ class ArtworkRepository(
     private val memoryLru = LruCache<String, String>(128)
     private val downloadClient = OkHttpClient()
 
+    suspend fun clearCache() = withContext(Dispatchers.IO) {
+        memoryLru.evictAll()
+        artistCacheDao.clearAll()
+        File(context.cacheDir, "artist_art").deleteRecursively()
+    }
+
     suspend fun getArtistImagePath(artistName: String, allowNetwork: Boolean): String? =
         withContext(Dispatchers.IO) {
             val key = artistName.trim().lowercase()

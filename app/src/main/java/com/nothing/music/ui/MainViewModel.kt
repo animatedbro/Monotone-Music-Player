@@ -213,7 +213,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun loadArtistImage(artistName: String): String? =
-        c.artworkRepository.getArtistImagePath(artistName, allowNetwork = true)
+        c.artworkRepository.getArtistImagePath(artistName, allowNetwork = settings.value.autoFetchArtistArt)
 
     fun startStation(seed: SongEntity) {
         c.playerController.startStation(seed, allSongs.value)
@@ -447,6 +447,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLibraryTabsOrder(tabs: List<String>) = viewModelScope.launch { c.preferences.setLibraryTabsOrder(tabs) }
     fun setPinDefaultAction(a: PinAction) = viewModelScope.launch { c.preferences.setPinDefaultAction(a) }
     fun setGrayscaleArtwork(v: Boolean) = viewModelScope.launch { c.preferences.setGrayscaleArtwork(v) }
+    fun setAutoFetchArtistArt(v: Boolean) = viewModelScope.launch { c.preferences.setAutoFetchArtistArt(v) }
+    fun setArtDrivenBackdrop(v: Boolean) = viewModelScope.launch { c.preferences.setArtDrivenBackdrop(v) }
+    fun clearArtistArtCache() = viewModelScope.launch {
+        c.artworkRepository.clearCache()
+        _statusMessage.value = "ARTIST ARTWORK CACHE CLEARED"
+    }
     fun setHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setHapticsEnabled(v) }
     fun setClickSound(v: Boolean) = viewModelScope.launch { c.preferences.setClickSoundEnabled(v) }
     fun setCrossfadeMs(ms: Int) = viewModelScope.launch { c.preferences.setCrossfadeMs(ms) }

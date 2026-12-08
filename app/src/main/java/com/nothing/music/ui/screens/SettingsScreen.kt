@@ -111,6 +111,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     ToggleRow("DYNAMIC COLOR (MATERIAL YOU)", settings.dynamicColor) { vm.setDynamicColor(it) }
                     ToggleRow("COLOR ARTWORK (ORIGINAL)", !settings.grayscaleArtwork) { vm.setGrayscaleArtwork(!it) }
+                    ToggleRow("ART-DRIVEN NOW PLAYING BACKDROP", settings.artDrivenBackdrop) { vm.setArtDrivenBackdrop(it) }
                     OutlinedButton(
                         onClick = {
                             val rotated = settings.libraryTabsOrder.drop(1) + settings.libraryTabsOrder.first()
@@ -173,6 +174,22 @@ fun SettingsScreen(
                             Text("CAST / AUDIO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
                         }
                     }
+                }
+
+                item {
+                    NothingHairlineDivider()
+                    Spacer(Modifier.height(10.dp))
+                    SectionHeader("ARTWORK & DEEZER")
+                    ToggleRow("DEEZER ARTIST IMAGES (ONLINE CACHE)", settings.autoFetchArtistArt) { vm.setAutoFetchArtistArt(it) }
+                    OutlinedButton(onClick = { vm.clearArtistArtCache() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("CLEAR ARTIST ARTWORK CACHE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                    }
+                    Text(
+                        "WIDGETS: LONG-PRESS HOME SCREEN -> WIDGETS -> MONOTONE (COMPACT 4x1, SQUARE 2x2, PLAYER 4x2).",
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 9.sp,
+                        color = colors.textSecondary
+                    )
                 }
 
                 item {

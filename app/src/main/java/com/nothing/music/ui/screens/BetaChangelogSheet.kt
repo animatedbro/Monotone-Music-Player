@@ -31,6 +31,11 @@ import com.nothing.music.ui.theme.SpaceMonoFont
 private data class BetaItem(val title: String, val gist: String)
 
 private val betaFeatures = listOf(
+    "NEW IN v2.1.0-BETA" to listOf(
+        BetaItem("REWORKED NOW PLAYING & STANDBY", "Art-driven color backdrop, breathing animated cover art, tappable artist link, and StandBy Always-On Display mode."),
+        BetaItem("DEEZER ARTIST ARTWORK & CACHE", "Local-first cover extraction paired with Deezer API artist photo lookup + LRU & offline Room/disk cache."),
+        BetaItem("3 JETPACK GLANCE WIDGETS", "Monotone Compact (4x1), Square (2x2), and Expanded Player (4x2) home screen widgets.")
+    ),
     "PLAYBACK & AUDIO" to listOf(
         BetaItem("SPATIAL AUDIO & LOSSLESS BADGES", "Uses Android Spatializer (Dolby Atmos on compatible headphones) + Virtualizer fallback and flags lossless tracks."),
         BetaItem("AUTOMIX & CROSSFADE TRANSITIONS", "Switch between Standard, Crossfade (1-12s), or DJ AutoMix with tempo-stretching & reverb (auto-off on albums)."),

@@ -28,6 +28,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val grayscaleArtwork: Boolean = true,
+    val autoFetchArtistArt: Boolean = true,
+    val artDrivenBackdrop: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val musicHapticsEnabled: Boolean = false,
     val hapticMode: HapticMode = HapticMode.FULL_MIX,
@@ -70,6 +72,8 @@ class UserPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
+        val AUTO_FETCH_ARTIST_ART = booleanPreferencesKey("auto_fetch_artist_art")
+        val ART_DRIVEN_BACKDROP = booleanPreferencesKey("art_driven_backdrop")
         val HAPTICS = booleanPreferencesKey("haptics")
         val MUSIC_HAPTICS = booleanPreferencesKey("music_haptics")
         val HAPTIC_MODE = stringPreferencesKey("haptic_mode")
@@ -118,6 +122,8 @@ class UserPreferences(private val context: Context) {
             themeMode = theme,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
+            autoFetchArtistArt = prefs[Keys.AUTO_FETCH_ARTIST_ART] ?: true,
+            artDrivenBackdrop = prefs[Keys.ART_DRIVEN_BACKDROP] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             musicHapticsEnabled = prefs[Keys.MUSIC_HAPTICS] ?: false,
             hapticMode = hMode,
@@ -172,6 +178,8 @@ class UserPreferences(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[Keys.THEME_MODE] = mode.name } }
     suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
     suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }
+    suspend fun setAutoFetchArtistArt(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_FETCH_ARTIST_ART] = v } }
+    suspend fun setArtDrivenBackdrop(v: Boolean) { context.dataStore.edit { it[Keys.ART_DRIVEN_BACKDROP] = v } }
     suspend fun setHapticsEnabled(v: Boolean) { context.dataStore.edit { it[Keys.HAPTICS] = v } }
     suspend fun setMusicHapticsEnabled(v: Boolean) { context.dataStore.edit { it[Keys.MUSIC_HAPTICS] = v } }
     suspend fun setHapticMode(m: HapticMode) { context.dataStore.edit { it[Keys.HAPTIC_MODE] = m.name } }
