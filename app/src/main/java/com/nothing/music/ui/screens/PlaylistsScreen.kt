@@ -325,7 +325,6 @@ fun PlaylistsScreen(vm: MainViewModel) {
                 }
             }
         }
-    }
 
         if (openPlaylistId == null && openBuiltIn == null) {
             FloatingActionButton(
