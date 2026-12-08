@@ -1,14 +1,23 @@
 package com.nothing.music.domain
 
+import com.nothing.music.data.db.LyricsCacheEntity
+import com.nothing.music.data.db.PlaylistWithCount
 import com.nothing.music.data.db.SongEntity
 import java.text.Normalizer
 import kotlin.math.min
+
+data class LyricSearchMatch(
+    val song: SongEntity,
+    val snippet: String
+)
 
 data class SearchResults(
     val songs: List<SongEntity> = emptyList(),
     val albums: List<AlbumGroup> = emptyList(),
     val artists: List<ArtistGroup> = emptyList(),
-    val genres: List<GenreGroup> = emptyList()
+    val genres: List<GenreGroup> = emptyList(),
+    val playlists: List<PlaylistWithCount> = emptyList(),
+    val lyricMatches: List<LyricSearchMatch> = emptyList()
 )
 
 data class AlbumGroup(val name: String, val artist: String, val albumId: Long, val songs: List<SongEntity>)
@@ -17,13 +26,20 @@ data class GenreGroup(val name: String, val songs: List<SongEntity>)
 
 object SearchEngine {
     private val DIACRITICS = Regex("\\p{InCombiningDiacriticalMarks}+")
+    private val TIME_TAG = Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?\\]")
 
     fun normalize(input: String): String {
         val decomposed = Normalizer.normalize(input, Normalizer.Form.NFD)
         return DIACRITICS.replace(decomposed, "").lowercase().trim()
     }
 
-    fun search(query: String, songs: List<SongEntity>): SearchResults {
+    fun search(
+        query: String,
+        songs: List<SongEntity>,
+        playlists: List<PlaylistWithCount> = emptyList(),
+        lyrics: List<LyricsCacheEntity> = emptyList(),
+        multiArtistParsing: Boolean = true
+    ): SearchResults {
         val q = normalize(query)
         if (q.isBlank()) return SearchResults()
 
@@ -46,7 +62,13 @@ object SearchEngine {
             } else null
         }.sortedByDescending { it.second }.map { it.first }
 
-        val artists = songs.groupBy { it.artist }.mapNotNull { (artistName, list) ->
+        val artistMap = linkedMapOf<String, MutableList<SongEntity>>()
+        songs.forEach { s ->
+            StatsAggregator.splitTags(s.artist, multiArtistParsing).forEach { a ->
+                artistMap.getOrPut(a) { mutableListOf() }.add(s)
+            }
+        }
+        val artists = artistMap.mapNotNull { (artistName, list) ->
             val score = scoreField(q, normalize(artistName))
             if (score > 0.0) ArtistGroup(artistName, list) to score else null
         }.sortedByDescending { it.second }.map { it.first }
@@ -56,11 +78,30 @@ object SearchEngine {
             if (score > 0.0) GenreGroup(genreName, list) to score else null
         }.sortedByDescending { it.second }.map { it.first }
 
+        val matchedPlaylists = playlists.mapNotNull { pl ->
+            val score = scoreField(q, normalize(pl.playlist.name))
+            if (score > 0.0) pl to score else null
+        }.sortedByDescending { it.second }.map { it.first }
+
+        val songById = songs.associateBy { it.id }
+        val lyricMatches = if (q.length >= 3) {
+            lyrics.mapNotNull { l ->
+                val song = songById[l.songId] ?: return@mapNotNull null
+                val raw = l.syncedLrc ?: l.plainLyrics ?: return@mapNotNull null
+                val matchingLine = raw.lineSequence()
+                    .map { TIME_TAG.replace(it, "").trim() }
+                    .firstOrNull { it.isNotBlank() && normalize(it).contains(q) }
+                if (matchingLine != null) LyricSearchMatch(song, matchingLine) else null
+            }.take(20)
+        } else emptyList()
+
         return SearchResults(
             songs = scoredSongs.take(60),
             albums = albums.take(25),
             artists = artists.take(25),
-            genres = genres.take(20)
+            genres = genres.take(20),
+            playlists = matchedPlaylists.take(15),
+            lyricMatches = lyricMatches
         )
     }
 
@@ -70,7 +111,6 @@ object SearchEngine {
         if (target.startsWith(query)) return 85.0
         if (target.contains(query)) return 65.0
 
-        // Word-level prefix or fuzzy match for typo tolerance
         val words = target.split(" ", "-", "_", "/")
         var best = 0.0
         for (w in words) {

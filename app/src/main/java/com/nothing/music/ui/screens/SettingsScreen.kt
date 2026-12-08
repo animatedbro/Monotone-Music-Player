@@ -108,6 +108,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     ToggleRow("DYNAMIC COLOR (MATERIAL YOU)", settings.dynamicColor) { vm.setDynamicColor(it) }
+                    ToggleRow("LIQUID GLASS & ARTWORK TINT", settings.liquidGlassArtTint) { vm.setLiquidGlassArtTint(it) }
                     ToggleRow("COLOR ARTWORK (ORIGINAL)", !settings.grayscaleArtwork) { vm.setGrayscaleArtwork(!it) }
                     OutlinedButton(
                         onClick = {

@@ -55,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Brush
+import com.nothing.music.ui.theme.rememberArtworkTintColor
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.SortField
@@ -149,6 +151,7 @@ fun LibraryScreen(
                     currentSongId = currentSongId,
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
+                    liquidGlassTint = settings.liquidGlassArtTint,
                     onBack = { groupDetail = null },
                     onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = detail.isAlbum) },
                     onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = detail.isAlbum) },
@@ -345,7 +348,7 @@ fun LibraryScreen(
                                     }
                                 }
 
-                                if (sortedSongs.size > 15 && settings.sortField == SortField.TITLE) {
+                                if (sortedSongs.size >= 10) {
                                     val letters = ('A'..'Z').toList() + '#'
                                     Column(
                                         modifier = Modifier
@@ -374,24 +377,44 @@ fun LibraryScreen(
                         }
 
                         "ALBUMS" -> {
-                            val albums = remember(allSongs) { allSongs.groupBy { it.album }.entries.sortedBy { it.key.lowercase() } }
-                            LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(albums) { _, (album, list) ->
-                                    val pinKey = "ALBUM:$album"
-                                    val pinned = pinnedItems.any { it.pinKey == pinKey }
-                                    GroupRow(
-                                        title = album,
-                                        subtitle = "${list.first().artist} · ${list.size} TRACKS",
-                                        albumId = list.first().albumId,
-                                        grayscale = settings.grayscaleArtwork,
-                                        isPinned = pinned,
-                                        onPinClick = {
-                                            if (pinned) vm.unpinItem(pinKey)
-                                            else vm.pinItem(pinKey, "ALBUM", list.first().albumId, album, list.first().artist, list.first().albumId)
-                                        },
-                                        onClick = { groupDetail = GroupDetail(album, list.first().artist, list, isAlbum = true) }
+                            val albums = remember(allSongs, settings.sortField, settings.sortAscending) {
+                                val grouped = allSongs.groupBy { it.album }.entries.toList()
+                                val sorted = when (settings.sortField) {
+                                    SortField.ARTIST -> grouped.sortedBy { it.value.first().artist.lowercase() }
+                                    SortField.YEAR -> grouped.sortedBy { it.value.first().year }
+                                    SortField.DATE_ADDED -> grouped.sortedBy { it.value.maxOf { s -> s.dateAddedSec } }
+                                    else -> grouped.sortedBy { it.key.lowercase() }
+                                }
+                                if (settings.sortAscending) sorted else sorted.reversed()
+                            }
+                            val albumListState = rememberLazyListState()
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                LazyColumn(state = albumListState, contentPadding = PaddingValues(bottom = 160.dp)) {
+                                    itemsIndexed(albums) { _, (album, list) ->
+                                        val pinKey = "ALBUM:$album"
+                                        val pinned = pinnedItems.any { it.pinKey == pinKey }
+                                        val yr = list.first().year.takeIf { it > 0 }?.let { " · $it" } ?: ""
+                                        GroupRow(
+                                            title = album,
+                                            subtitle = "${list.first().artist} · ${list.size} TRACKS$yr",
+                                            albumId = list.first().albumId,
+                                            grayscale = settings.grayscaleArtwork,
+                                            isPinned = pinned,
+                                            onPinClick = {
+                                                if (pinned) vm.unpinItem(pinKey)
+                                                else vm.pinItem(pinKey, "ALBUM", list.first().albumId, album, list.first().artist, list.first().albumId)
+                                            },
+                                            onClick = { groupDetail = GroupDetail(album, list.first().artist, list, isAlbum = true) }
+                                        )
+                                        NothingHairlineDivider()
+                                    }
+                                }
+                                if (albums.size >= 8) {
+                                    AlphabetFastScroller(
+                                        itemKeys = albums.map { it.key },
+                                        listState = albumListState,
+                                        modifier = Modifier.align(Alignment.CenterEnd)
                                     )
-                                    NothingHairlineDivider()
                                 }
                             }
                         }
@@ -406,23 +429,33 @@ fun LibraryScreen(
                                 }
                                 map.entries.sortedBy { it.key.lowercase() }
                             }
-                            LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(artists) { _, (artist, list) ->
-                                    val pinKey = "ARTIST:$artist"
-                                    val pinned = pinnedItems.any { it.pinKey == pinKey }
-                                    GroupRow(
-                                        title = artist,
-                                        subtitle = "${list.size} TRACKS",
-                                        albumId = list.first().albumId,
-                                        grayscale = settings.grayscaleArtwork,
-                                        isPinned = pinned,
-                                        onPinClick = {
-                                            if (pinned) vm.unpinItem(pinKey)
-                                            else vm.pinItem(pinKey, "ARTIST", 0L, artist, "${list.size} TRACKS", list.first().albumId)
-                                        },
-                                        onClick = { openArtistName = artist }
+                            val artistListState = rememberLazyListState()
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                LazyColumn(state = artistListState, contentPadding = PaddingValues(bottom = 160.dp)) {
+                                    itemsIndexed(artists) { _, (artist, list) ->
+                                        val pinKey = "ARTIST:$artist"
+                                        val pinned = pinnedItems.any { it.pinKey == pinKey }
+                                        GroupRow(
+                                            title = artist,
+                                            subtitle = "${list.size} TRACKS",
+                                            albumId = list.first().albumId,
+                                            grayscale = settings.grayscaleArtwork,
+                                            isPinned = pinned,
+                                            onPinClick = {
+                                                if (pinned) vm.unpinItem(pinKey)
+                                                else vm.pinItem(pinKey, "ARTIST", 0L, artist, "${list.size} TRACKS", list.first().albumId)
+                                            },
+                                            onClick = { openArtistName = artist }
+                                        )
+                                        NothingHairlineDivider()
+                                    }
+                                }
+                                if (artists.size >= 8) {
+                                    AlphabetFastScroller(
+                                        itemKeys = artists.map { it.key },
+                                        listState = artistListState,
+                                        modifier = Modifier.align(Alignment.CenterEnd)
                                     )
-                                    NothingHairlineDivider()
                                 }
                             }
                         }
@@ -512,6 +545,50 @@ private fun GroupRow(
 }
 
 @Composable
+fun AlphabetFastScroller(
+    itemKeys: List<String>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalNothingColors.current
+    val scope = rememberCoroutineScope()
+    val letters = remember { ('A'..'Z').toList() + '#' }
+    Column(
+        modifier = modifier
+            .padding(end = 4.dp, bottom = 120.dp)
+            .pointerInput(itemKeys) {
+                detectVerticalDragGestures { change, _ ->
+                    change.consume()
+                    val idx = ((change.position.y / size.height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
+                    val ch = letters[idx]
+                    val target = itemKeys.indexOfFirst { key ->
+                        val c = key.firstOrNull()?.uppercaseChar() ?: '#'
+                        if (ch == '#') !c.isLetter() else c >= ch
+                    }
+                    if (target >= 0) scope.launch { listState.scrollToItem(target) }
+                }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        letters.forEach { ch ->
+            Text(
+                text = ch.toString(),
+                fontFamily = SpaceMonoFont,
+                fontSize = 8.sp,
+                color = colors.textMuted,
+                modifier = Modifier.clickable {
+                    val target = itemKeys.indexOfFirst { key ->
+                        val c = key.firstOrNull()?.uppercaseChar() ?: '#'
+                        if (ch == '#') !c.isLetter() else c >= ch
+                    }
+                    if (target >= 0) scope.launch { listState.scrollToItem(target) }
+                }
+            )
+        }
+    }
+}
+
+@Composable
 fun GroupSongsDetailView(
     title: String,
     subtitle: String,
@@ -519,6 +596,7 @@ fun GroupSongsDetailView(
     currentSongId: Long?,
     isPlaying: Boolean,
     grayscale: Boolean,
+    liquidGlassTint: Boolean = false,
     onBack: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -530,7 +608,14 @@ fun GroupSongsDetailView(
     onEditTags: (SongEntity) -> Unit
 ) {
     val colors = LocalNothingColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    val tint = rememberArtworkTintColor(
+        albumId = songs.firstOrNull { it.albumId > 0L }?.albumId ?: 0L,
+        enabled = liquidGlassTint
+    )
+    val headerMod = if (tint != null) {
+        Modifier.background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.28f), colors.background)))
+    } else Modifier
+    Column(modifier = Modifier.fillMaxSize().then(headerMod)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically

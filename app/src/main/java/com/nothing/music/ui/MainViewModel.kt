@@ -74,6 +74,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cmp: Comparator<SongEntity> = when (s.sortField) {
             SortField.TITLE -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
             SortField.ARTIST -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist }
+            SortField.YEAR -> compareBy { it.year }
             SortField.DATE_ADDED -> compareBy { it.dateAddedSec }
             SortField.DURATION -> compareBy { it.durationMs }
             SortField.PLAY_COUNT -> compareBy { it.playCount }
@@ -109,11 +110,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val allCachedLyrics = db.lyricsDao().observeAllLyrics()
+
     val searchResults: StateFlow<SearchResults> = combine(
         _searchQuery.debounce(120L),
-        allSongs
-    ) { q, songs ->
-        SearchEngine.search(q, songs)
+        allSongs,
+        playlists,
+        allCachedLyrics,
+        settings
+    ) { q, songs, pls, lyr, st ->
+        SearchEngine.search(q, songs, pls, lyr, st.multiArtistParsing)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, SearchResults())
 
@@ -423,6 +429,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Settings
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
+    fun setLiquidGlassArtTint(v: Boolean) = viewModelScope.launch { c.preferences.setLiquidGlassArtTint(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }
     fun setTransitionMode(m: TransitionMode) = viewModelScope.launch { c.preferences.setTransitionMode(m) }
     fun setAutoMixEffects(v: Boolean) = viewModelScope.launch { c.preferences.setAutoMixEffects(v) }

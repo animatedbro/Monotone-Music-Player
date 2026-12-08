@@ -57,7 +57,11 @@ data class MonthlyStatsSummary(
     val topAlbums: List<TopAlbumStat>,
     val topGenres: List<TopGenreStat>,
     val topPlaylists: List<PlaylistWithCount>,
-    val milestones: List<String>
+    val milestones: List<String>,
+    val discoveryCount: Int = 0,
+    val loyaltyArtist: String = "—",
+    val comebackSong: String = "—",
+    val weeklyTop100Ids: List<Long> = emptyList()
 )
 
 object StatsAggregator {
@@ -93,7 +97,11 @@ object StatsAggregator {
                 topAlbums = emptyList(),
                 topGenres = emptyList(),
                 topPlaylists = emptyList(),
-                milestones = emptyList()
+                milestones = emptyList(),
+                discoveryCount = 0,
+                loyaltyArtist = "—",
+                comebackSong = "—",
+                weeklyTop100Ids = emptyList()
             )
         }
 
@@ -237,6 +245,22 @@ object StatsAggregator {
 
         val topPlaylists = playlists.sortedByDescending { it.songCount }.take(3)
 
+        // Discovery, Loyalty, Comebacks & Weekly Top 100
+        val discoveryCount = events.groupBy { it.songId }.count { (_, l) -> l.sumOf { it.playCounted } <= 2 }
+        val loyaltyArtist = topArtists.firstOrNull()?.name ?: "—"
+        val comebackSong = events.groupBy { it.songId }
+            .filter { (_, l) -> l.size >= 2 && (l.maxOf { it.startTimestamp } - l.minOf { it.startTimestamp }) > 7L * 24L * 3600L * 1000L }
+            .maxByOrNull { (_, l) -> l.sumOf { it.listenedMs } }
+            ?.value?.firstOrNull()?.titleSnapshot ?: "—"
+        val sevenDaysAgo = System.currentTimeMillis() - 7L * 24L * 3600L * 1000L
+        val weeklyTop100Ids = events.filter { it.startTimestamp >= sevenDaysAgo }
+            .ifEmpty { events }
+            .groupBy { it.songId }
+            .entries
+            .sortedByDescending { (_, l) -> l.sumOf { it.listenedMs } }
+            .take(100)
+            .map { it.key }
+
         return MonthlyStatsSummary(
             periodLabel = periodLabel,
             totalListenedMs = totalMs,
@@ -249,7 +273,11 @@ object StatsAggregator {
             topAlbums = topAlbums,
             topGenres = topGenres,
             topPlaylists = topPlaylists,
-            milestones = milestones
+            milestones = milestones,
+            discoveryCount = discoveryCount,
+            loyaltyArtist = loyaltyArtist,
+            comebackSong = comebackSong,
+            weeklyTop100Ids = weeklyTop100Ids
         )
     }
 }

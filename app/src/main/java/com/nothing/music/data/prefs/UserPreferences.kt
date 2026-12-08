@@ -18,13 +18,14 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
-enum class SortField { TITLE, ARTIST, DATE_ADDED, DURATION, PLAY_COUNT }
+enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class PinAction { PLAY, SHUFFLE, OPEN }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
+    val liquidGlassArtTint: Boolean = false,
     val grayscaleArtwork: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val musicHapticsEnabled: Boolean = false,
@@ -65,6 +66,7 @@ class UserPreferences(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
         val HAPTICS = booleanPreferencesKey("haptics")
         val MUSIC_HAPTICS = booleanPreferencesKey("music_haptics")
@@ -109,6 +111,7 @@ class UserPreferences(private val context: Context) {
         AppSettings(
             themeMode = theme,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
+            liquidGlassArtTint = prefs[Keys.LIQUID_GLASS] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             musicHapticsEnabled = prefs[Keys.MUSIC_HAPTICS] ?: false,
@@ -161,6 +164,7 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[Keys.THEME_MODE] = mode.name } }
     suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
+    suspend fun setLiquidGlassArtTint(v: Boolean) { context.dataStore.edit { it[Keys.LIQUID_GLASS] = v } }
     suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }
     suspend fun setHapticsEnabled(v: Boolean) { context.dataStore.edit { it[Keys.HAPTICS] = v } }
     suspend fun setMusicHapticsEnabled(v: Boolean) { context.dataStore.edit { it[Keys.MUSIC_HAPTICS] = v } }

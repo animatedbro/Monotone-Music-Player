@@ -199,6 +199,27 @@ fun HomeScreen(
                 }
             }
 
+            // MONOTONE // ECHO Recap Card on Home
+            item {
+                Spacer(Modifier.height(16.dp))
+                NothingOutlinedCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    onClick = onOpenStats
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("MONOTONE // ECHO", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary)
+                            Text("MONTHLY BREAKDOWNS · 2026 RECAP · WEEKLY TOP-100 · ALL TIME", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
+                        }
+                        Text("OPEN →", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = colors.textPrimary)
+                    }
+                }
+            }
+
             // Daily Mix Row
             if (mixes.isNotEmpty()) {
                 item {

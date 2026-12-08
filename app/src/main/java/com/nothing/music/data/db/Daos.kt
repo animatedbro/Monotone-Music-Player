@@ -155,6 +155,9 @@ interface LyricsDao {
 
     @Query("SELECT songId FROM lyrics_cache")
     suspend fun getCachedSongIds(): List<Long>
+
+    @Query("SELECT * FROM lyrics_cache")
+    fun observeAllLyrics(): Flow<List<LyricsCacheEntity>>
 }
 
 @Dao

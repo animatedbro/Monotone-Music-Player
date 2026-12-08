@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,16 +43,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.SongEntity
+import com.nothing.music.domain.StatsAggregator
 import com.nothing.music.ui.MainViewModel
 import com.nothing.music.ui.components.DotGridBackground
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.NothingHairlineDivider
+import com.nothing.music.ui.components.NothingOutlinedCard
+import com.nothing.music.ui.components.springBounceClickable
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
 import com.nothing.music.ui.theme.SpaceMonoFont
+
+private data class CategoryTile(
+    val title: String,
+    val subtitle: String,
+    val albumId: Long,
+    val songs: List<SongEntity>
+)
 
 @Composable
 fun SearchScreen(vm: MainViewModel) {
@@ -59,211 +71,407 @@ fun SearchScreen(vm: MainViewModel) {
     val query by vm.searchQuery.collectAsState()
     val results by vm.searchResults.collectAsState()
     val history by vm.searchHistory.collectAsState()
+    val allSongs by vm.allSongs.collectAsState()
+    val favorites by vm.favorites.collectAsState()
+    val mostPlayed by vm.mostPlayed.collectAsState()
+    val recentlyAdded by vm.recentlyAdded.collectAsState()
     val settings by vm.settings.collectAsState()
     val currentSongId by vm.currentSongId.collectAsState()
     val isPlaying by vm.isPlayingFlow.collectAsState()
     val playlists by vm.playlists.collectAsState()
+    val pinnedItems by vm.pinnedItems.collectAsState()
 
     var filter by remember { mutableStateOf("ALL") }
     var groupDetail by remember { mutableStateOf<GroupDetail?>(null) }
+    var openArtistName by remember { mutableStateOf<String?>(null) }
     var playlistTarget by remember { mutableStateOf<SongEntity?>(null) }
     var tagTarget by remember { mutableStateOf<SongEntity?>(null) }
+
+    val categoryTiles = remember(allSongs, favorites, mostPlayed, recentlyAdded) {
+        val list = mutableListOf<CategoryTile>()
+        if (favorites.isNotEmpty()) {
+            list.add(CategoryTile("FAVORITES", "${favorites.size} TRACKS", favorites.first().albumId, favorites))
+        }
+        if (mostPlayed.isNotEmpty()) {
+            list.add(CategoryTile("HEAVY ROTATION", "${mostPlayed.size} TRACKS", mostPlayed.first().albumId, mostPlayed))
+        }
+        if (recentlyAdded.isNotEmpty()) {
+            list.add(CategoryTile("FRESH IMPORTS", "${recentlyAdded.size} TRACKS", recentlyAdded.first().albumId, recentlyAdded))
+        }
+        val rediscover = allSongs.filter { it.playCount == 0 }.take(25)
+        if (rediscover.isNotEmpty()) {
+            list.add(CategoryTile("DEEP CUTS", "${rediscover.size} TRACKS", rediscover.first().albumId, rediscover))
+        }
+        allSongs.groupBy { it.genre.ifBlank { "Unknown" } }
+            .entries
+            .filter { it.key != "Unknown" }
+            .sortedByDescending { it.value.size }
+            .take(8)
+            .forEach { (genre, gSongs) ->
+                list.add(CategoryTile(genre.uppercase(), "${gSongs.size} TRACKS", gSongs.firstOrNull { it.albumId > 0L }?.albumId ?: 0L, gSongs))
+            }
+        list
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         DotGridBackground()
 
-        if (groupDetail != null) {
-            val d = groupDetail!!
-            GroupSongsDetailView(
-                title = d.title,
-                subtitle = d.subtitle,
-                songs = d.songs,
-                currentSongId = currentSongId,
-                isPlaying = isPlaying,
-                grayscale = settings.grayscaleArtwork,
-                onBack = { groupDetail = null },
-                onPlayAll = { vm.playSongs(d.songs, 0) },
-                onShuffle = { vm.playSongs(d.songs, 0, shuffle = true) },
-                onSongClick = { idx -> vm.playSongs(d.songs, idx) },
-                onPlayNext = { vm.playNext(it) },
-                onAddToQueue = { vm.addToQueue(it) },
-                onToggleFavorite = { vm.toggleFavorite(it) },
-                onAddToPlaylist = { playlistTarget = it },
-                onEditTags = { tagTarget = it }
-            )
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Text(
-                    "SEARCH",
-                    fontFamily = DotMatrixFont,
-                    fontSize = 22.sp,
-                    color = colors.textPrimary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                )
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { vm.updateSearchQuery(it) },
-                    placeholder = { Text("SONGS, ALBUMS, ARTISTS, GENRES...", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = colors.textSecondary) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { vm.updateSearchQuery("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = colors.textSecondary)
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { vm.commitSearchHistory(query) }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                )
-                Spacer(Modifier.height(10.dp))
-
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(listOf("ALL", "SONGS", "ALBUMS", "ARTISTS", "GENRES")) { chip ->
-                        val active = filter == chip
-                        Text(
-                            text = chip,
-                            fontFamily = SpaceMonoFont,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 10.sp,
-                            color = if (active) colors.invertedText else colors.textSecondary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) colors.invertedBg else colors.surface)
-                                .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                                .clickable { filter = chip }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+        when {
+            openArtistName != null -> {
+                val artistName = openArtistName!!
+                val artistSongs = remember(artistName, allSongs, settings.multiArtistParsing) {
+                    allSongs.filter { s ->
+                        StatsAggregator.splitTags(s.artist, settings.multiArtistParsing)
+                            .any { it.equals(artistName, ignoreCase = true) }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                NothingHairlineDivider()
+                val pinKey = "ARTIST:$artistName"
+                val isPinned = pinnedItems.any { it.pinKey == pinKey }
+                ArtistPageScreen(
+                    artistName = artistName,
+                    songs = artistSongs,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    grayscale = settings.grayscaleArtwork,
+                    isPinned = isPinned,
+                    onBack = { openArtistName = null },
+                    onTogglePin = {
+                        if (isPinned) vm.unpinItem(pinKey)
+                        else vm.pinItem(pinKey, "ARTIST", 0L, artistName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L)
+                    },
+                    onPlayAll = { vm.playSongs(artistSongs, 0) },
+                    onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
+                    onStartStation = { vm.startStation(it) },
+                    onSongClick = { idx -> vm.playSongs(artistSongs, idx) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it }
+                )
+            }
 
-                LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                    if (query.isBlank()) {
-                        if (history.isNotEmpty()) {
-                            item {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("RECENT SEARCHES", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
-                                    TextButton(onClick = { vm.clearSearchHistory() }) {
-                                        Text("CLEAR ALL", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+            groupDetail != null -> {
+                val d = groupDetail!!
+                GroupSongsDetailView(
+                    title = d.title,
+                    subtitle = d.subtitle,
+                    songs = d.songs,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    grayscale = settings.grayscaleArtwork,
+                    onBack = { groupDetail = null },
+                    onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
+                    onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },
+                    onSongClick = { idx -> vm.playSongs(d.songs, idx, isAlbumPlayback = d.isAlbum) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it }
+                )
+            }
+
+            else -> {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Text(
+                        "SEARCH",
+                        fontFamily = DotMatrixFont,
+                        fontSize = 26.sp,
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { vm.updateSearchQuery(it) },
+                        placeholder = { Text("SONGS, ARTISTS, ALBUMS, LYRICS...", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = colors.textSecondary) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { vm.updateSearchQuery("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = colors.textSecondary)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { vm.commitSearchHistory(query) }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(listOf("ALL", "SONGS", "ARTISTS", "ALBUMS", "PLAYLISTS", "LYRICS")) { chip ->
+                            val active = filter == chip
+                            Text(
+                                text = chip,
+                                fontFamily = SpaceMonoFont,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 10.sp,
+                                color = if (active) colors.invertedText else colors.textSecondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) colors.invertedBg else colors.surface)
+                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                    .clickable { filter = chip }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    NothingHairlineDivider()
+
+                    LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
+                        if (query.isBlank()) {
+                            // Recent Searches
+                            if (history.isNotEmpty()) {
+                                item {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("RECENT SEARCHES", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.4.sp, color = colors.textSecondary)
+                                        TextButton(onClick = { vm.clearSearchHistory() }) {
+                                            Text("CLEAR ALL", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                                        }
+                                    }
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        items(history) { h ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(colors.surface)
+                                                    .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                                                    .clickable { vm.updateSearchQuery(h.query) }
+                                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Default.History, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(h.query, fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                                                Spacer(Modifier.width(6.dp))
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Remove",
+                                                    tint = colors.textMuted,
+                                                    modifier = Modifier.size(13.dp).clickable { vm.deleteSearchHistoryItem(h.query) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+                                }
+                            }
+
+                            // 2-Column Visual Category Tiles (Genres & Moods)
+                            if (categoryTiles.isNotEmpty()) {
+                                item {
+                                    Text(
+                                        "BROWSE // GENRES & MOODS",
+                                        fontFamily = SpaceMonoFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 1.4.sp,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    )
+                                }
+                                val rows = categoryTiles.chunked(2)
+                                items(rows) { pair ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        pair.forEach { tile ->
+                                            NothingOutlinedCard(
+                                                modifier = Modifier.weight(1f).springBounceClickable {
+                                                    groupDetail = GroupDetail(tile.title, tile.subtitle, tile.songs)
+                                                },
+                                                cornerRadius = 16.dp
+                                            ) {
+                                                Column {
+                                                    MonochromeArtwork(
+                                                        albumId = tile.albumId,
+                                                        grayscale = settings.grayscaleArtwork,
+                                                        thumbnailSizePx = 220,
+                                                        seed = tile.title.hashCode(),
+                                                        cornerRadius = 0.dp,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .aspectRatio(1.45f)
+                                                    )
+                                                    Column(modifier = Modifier.padding(10.dp)) {
+                                                        Text(
+                                                            tile.title,
+                                                            fontFamily = DotMatrixFont,
+                                                            fontSize = 15.sp,
+                                                            color = colors.textPrimary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            tile.subtitle,
+                                                            fontFamily = SpaceMonoFont,
+                                                            fontSize = 9.sp,
+                                                            color = colors.textSecondary
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
-                            items(history) { h ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { vm.updateSearchQuery(h.query) }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.History, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(h.query, fontFamily = SpaceMonoFont, fontSize = 13.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                                    IconButton(onClick = { vm.deleteSearchHistoryItem(h.query) }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Remove", tint = colors.textMuted, modifier = Modifier.size(14.dp))
+                        } else {
+                            if ((filter == "ALL" || filter == "ARTISTS") && results.artists.isNotEmpty()) {
+                                item { SectionLabel("ARTISTS") }
+                                item {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        items(results.artists) { artist ->
+                                            NothingOutlinedCard(
+                                                modifier = Modifier.width(136.dp),
+                                                onClick = {
+                                                    vm.commitSearchHistory(query)
+                                                    openArtistName = artist.name
+                                                }
+                                            ) {
+                                                Column(modifier = Modifier.padding(10.dp)) {
+                                                    MonochromeArtwork(
+                                                        albumId = artist.songs.first().albumId,
+                                                        grayscale = settings.grayscaleArtwork,
+                                                        thumbnailSizePx = 180,
+                                                        seed = artist.name.hashCode(),
+                                                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                                        cornerRadius = 12.dp
+                                                    )
+                                                    Spacer(Modifier.height(6.dp))
+                                                    Text(artist.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text("${artist.songs.size} TRACKS", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
-                                NothingHairlineDivider()
                             }
-                        }
-                    } else {
-                        if ((filter == "ALL" || filter == "ARTISTS") && results.artists.isNotEmpty()) {
-                            item { SectionLabel("ARTISTS") }
-                            items(results.artists) { artist ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            vm.commitSearchHistory(query)
-                                            groupDetail = GroupDetail(artist.name, "${artist.songs.size} TRACKS", artist.songs)
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(artist.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                                    Text("${artist.songs.size}", fontFamily = DotMatrixFont, fontSize = 13.sp, color = colors.textSecondary)
-                                }
-                                NothingHairlineDivider()
-                            }
-                        }
 
-                        if ((filter == "ALL" || filter == "ALBUMS") && results.albums.isNotEmpty()) {
-                            item { SectionLabel("ALBUMS") }
-                            items(results.albums) { album ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            vm.commitSearchHistory(query)
-                                            groupDetail = GroupDetail(album.name, album.artist, album.songs)
+                            if ((filter == "ALL" || filter == "ALBUMS") && results.albums.isNotEmpty()) {
+                                item { SectionLabel("ALBUMS") }
+                                item {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        items(results.albums) { album ->
+                                            NothingOutlinedCard(
+                                                modifier = Modifier.width(142.dp),
+                                                onClick = {
+                                                    vm.commitSearchHistory(query)
+                                                    groupDetail = GroupDetail(album.name, album.artist, album.songs, isAlbum = true)
+                                                }
+                                            ) {
+                                                Column(modifier = Modifier.padding(10.dp)) {
+                                                    MonochromeArtwork(
+                                                        albumId = album.albumId,
+                                                        grayscale = settings.grayscaleArtwork,
+                                                        thumbnailSizePx = 180,
+                                                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                                        cornerRadius = 12.dp
+                                                    )
+                                                    Spacer(Modifier.height(6.dp))
+                                                    Text(album.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(album.artist, fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                            }
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    MonochromeArtwork(albumId = album.albumId, grayscale = settings.grayscaleArtwork, thumbnailSizePx = 128, modifier = Modifier.size(40.dp), cornerRadius = 8.dp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(album.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = colors.textPrimary)
-                                        Text(album.artist, fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                                     }
                                 }
-                                NothingHairlineDivider()
                             }
-                        }
 
-                        if ((filter == "ALL" || filter == "GENRES") && results.genres.isNotEmpty()) {
-                            item { SectionLabel("GENRES") }
-                            items(results.genres) { genre ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            vm.commitSearchHistory(query)
-                                            groupDetail = GroupDetail(genre.name, "${genre.songs.size} TRACKS", genre.songs)
+                            if ((filter == "ALL" || filter == "PLAYLISTS") && results.playlists.isNotEmpty()) {
+                                item { SectionLabel("PLAYLISTS") }
+                                items(results.playlists) { pl ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                vm.commitSearchHistory(query)
+                                                vm.showMessage("OPENING PLAYLISTS TAB FOR ${pl.playlist.name.uppercase()}")
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        MonochromeArtwork(albumId = 0L, customUri = pl.playlist.coverUri, grayscale = settings.grayscaleArtwork, seed = pl.playlist.patternSeed, thumbnailSizePx = 128, modifier = Modifier.size(42.dp), cornerRadius = 8.dp)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(pl.playlist.name, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = colors.textPrimary)
+                                            Text("${pl.songCount} TRACKS", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(genre.name, fontFamily = SpaceMonoFont, fontSize = 13.sp, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                                    Text("${genre.songs.size} TRACKS", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                                    }
+                                    NothingHairlineDivider()
                                 }
-                                NothingHairlineDivider()
                             }
-                        }
 
-                        if ((filter == "ALL" || filter == "SONGS") && results.songs.isNotEmpty()) {
-                            item { SectionLabel("SONGS") }
-                            itemsIndexed(results.songs, key = { _, s -> s.id }) { idx, song ->
-                                SongRow(
-                                    song = song,
-                                    isCurrent = currentSongId == song.id,
-                                    isPlaying = isPlaying,
-                                    grayscale = settings.grayscaleArtwork,
-                                    onClick = {
-                                        vm.commitSearchHistory(query)
-                                        vm.playSongs(results.songs, idx)
-                                    },
-                                    onPlayNext = { vm.playNext(song) },
-                                    onAddToQueue = { vm.addToQueue(song) },
-                                    onToggleFavorite = { vm.toggleFavorite(song) },
-                                    onAddToPlaylist = { playlistTarget = song },
-                                    onEditTags = { tagTarget = song }
-                                )
-                                NothingHairlineDivider()
+                            if ((filter == "ALL" || filter == "LYRICS") && results.lyricMatches.isNotEmpty()) {
+                                item { SectionLabel("LYRICS MATCHES") }
+                                items(results.lyricMatches) { lm ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                vm.commitSearchHistory(query)
+                                                vm.playSongs(listOf(lm.song), 0)
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        MonochromeArtwork(albumId = lm.song.albumId, grayscale = settings.grayscaleArtwork, thumbnailSizePx = 128, modifier = Modifier.size(40.dp), cornerRadius = 8.dp)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(lm.song.title, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.textPrimary, maxLines = 1)
+                                            Text("“${lm.snippet}”", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                    NothingHairlineDivider()
+                                }
+                            }
+
+                            if ((filter == "ALL" || filter == "SONGS") && results.songs.isNotEmpty()) {
+                                item { SectionLabel("SONGS") }
+                                itemsIndexed(results.songs, key = { _, s -> s.id }) { idx, song ->
+                                    SongRow(
+                                        song = song,
+                                        isCurrent = currentSongId == song.id,
+                                        isPlaying = isPlaying,
+                                        grayscale = settings.grayscaleArtwork,
+                                        onClick = {
+                                            vm.commitSearchHistory(query)
+                                            vm.playSongs(results.songs, idx)
+                                        },
+                                        onPlayNext = { vm.playNext(song) },
+                                        onAddToQueue = { vm.addToQueue(song) },
+                                        onToggleFavorite = { vm.toggleFavorite(song) },
+                                        onAddToPlaylist = { playlistTarget = song },
+                                        onEditTags = { tagTarget = song }
+                                    )
+                                    NothingHairlineDivider()
+                                }
                             }
                         }
                     }

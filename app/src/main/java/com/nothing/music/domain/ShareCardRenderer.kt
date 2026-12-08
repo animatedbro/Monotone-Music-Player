@@ -63,7 +63,7 @@ object ShareCardRenderer {
             typeface = Typeface.MONOSPACE
         }
 
-        c.drawText("MONOTONE // INSIGHTS", 96f, 150f, titlePaint)
+        c.drawText("MONOTONE // ECHO", 96f, 150f, titlePaint)
         c.drawText(summary.periodLabel, 96f, 200f, subPaint)
 
         val hrs = summary.totalListenedMs / 3_600_000L

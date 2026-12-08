@@ -97,8 +97,8 @@ fun StatsScreen(
     }
     val periodLabel = when (scopeTab) {
         0 -> runCatching { YearMonth.parse(selectedMonth).format(DateTimeFormatter.ofPattern("MMMM yyyy")).uppercase() }.getOrDefault(selectedMonth)
-        1 -> "REPLAY // $currentYear"
-        else -> "ALL TIME INSIGHTS"
+        1 -> "ECHO // $currentYear"
+        else -> "ECHO // ALL TIME"
     }
 
     val summary = remember(periodLabel, activeEvents, rankByPlays, playlists, settings.multiArtistParsing) {
@@ -145,7 +145,7 @@ fun StatsScreen(
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
                         }
-                        Text("MONOTONE // INSIGHTS", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary)
+                        Text("MONOTONE // ECHO", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary)
                     }
                     if (activeEvents.isNotEmpty()) {
                         IconButton(onClick = {
@@ -159,7 +159,7 @@ fun StatsScreen(
 
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     NothingSegmentedControl(
-                        items = listOf("MONTHLY", "REPLAY", "ALL TIME"),
+                        items = listOf("MONTHLY", "ECHO 2026", "ALL TIME"),
                         selectedIndex = scopeTab,
                         onSelect = { scopeTab = it }
                     )
@@ -239,6 +239,34 @@ fun StatsScreen(
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text("PEAK DAY", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
                                             Text("${summary.mostListenedDayLabel} · ${formatHoursMins(summary.mostListenedDayMs)}", fontFamily = DotMatrixFont, fontSize = 15.sp, color = colors.textPrimary)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        "DISCOVERY: ${summary.discoveryCount} NEW · LOYALTY: ${summary.loyaltyArtist} · COMEBACK: ${summary.comebackSong}",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 9.sp,
+                                        color = colors.textSecondary
+                                    )
+                                    if (summary.weeklyTop100Ids.isNotEmpty()) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(colors.invertedBg)
+                                                .clickable {
+                                                    val byId = allSongs.associateBy { it.id }
+                                                    val top100 = summary.weeklyTop100Ids.mapNotNull { byId[it] }
+                                                    if (top100.isNotEmpty()) vm.playSongs(top100, 0)
+                                                }
+                                                .padding(vertical = 9.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = colors.invertedText, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("PLAY WEEKLY TOP-100 (${summary.weeklyTop100Ids.size})", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = colors.invertedText)
                                         }
                                     }
                                     if (summary.milestones.isNotEmpty()) {
