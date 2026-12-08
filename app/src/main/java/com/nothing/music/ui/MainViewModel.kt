@@ -17,6 +17,8 @@ import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.lyrics.LrcLibResponse
 import com.nothing.music.data.prefs.AppSettings
 import com.nothing.music.data.prefs.SortField
+import com.nothing.music.data.prefs.HapticIntensity
+import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
 import com.nothing.music.data.prefs.TransitionMode
@@ -429,8 +431,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Settings
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
-    fun setLiquidGlassArtTint(v: Boolean) = viewModelScope.launch { c.preferences.setLiquidGlassArtTint(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }
+    fun setHapticMode(m: HapticMode) = viewModelScope.launch { c.preferences.setHapticMode(m) }
+    fun setHapticIntensity(i: HapticIntensity) = viewModelScope.launch { c.preferences.setHapticIntensity(i) }
     fun setTransitionMode(m: TransitionMode) = viewModelScope.launch { c.preferences.setTransitionMode(m) }
     fun setAutoMixEffects(v: Boolean) = viewModelScope.launch { c.preferences.setAutoMixEffects(v) }
     fun setAutoPlay(v: Boolean) = viewModelScope.launch { c.preferences.setAutoPlayEnabled(v) }

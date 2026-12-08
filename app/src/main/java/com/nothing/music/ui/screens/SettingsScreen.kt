@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nothing.music.data.prefs.HapticIntensity
+import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
 import com.nothing.music.data.prefs.TransitionMode
@@ -108,7 +110,6 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     ToggleRow("DYNAMIC COLOR (MATERIAL YOU)", settings.dynamicColor) { vm.setDynamicColor(it) }
-                    ToggleRow("LIQUID GLASS & ARTWORK TINT", settings.liquidGlassArtTint) { vm.setLiquidGlassArtTint(it) }
                     ToggleRow("COLOR ARTWORK (ORIGINAL)", !settings.grayscaleArtwork) { vm.setGrayscaleArtwork(!it) }
                     OutlinedButton(
                         onClick = {
@@ -146,6 +147,7 @@ fun SettingsScreen(
                         )
                     }
                     if (settings.transitionMode == TransitionMode.AUTOMIX) {
+                        Text("ANALYZES BPM, RHYTHM & SILENCE TO BEAT-MATCH, FILTER-FADE, OR BACK OFF AUTOMATICALLY.", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
                         ToggleRow("AUTOMIX DJ EFFECTS (REVERB / STRETCH)", settings.autoMixEffectsEnabled) { vm.setAutoMixEffects(it) }
                     }
                     ToggleRow("GAPLESS PLAYBACK", settings.gaplessEnabled) { vm.setGapless(it) }
@@ -178,7 +180,25 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SectionHeader("LYRICS & HAPTICS")
                     ToggleRow("HAPTIC FEEDBACK", settings.hapticsEnabled) { vm.setHaptics(it) }
-                    ToggleRow("MUSIC HAPTICS (BEAT VIBRATION)", settings.musicHapticsEnabled) { vm.setMusicHaptics(it) }
+                    ToggleRow("MUSIC HAPTICS (PHONE VIBRATION)", settings.musicHapticsEnabled) { vm.setMusicHaptics(it) }
+                    if (settings.musicHapticsEnabled) {
+                        Text("HAPTIC MIX", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                        Spacer(Modifier.height(4.dp))
+                        NothingSegmentedControl(
+                            items = listOf("FULL MIX", "VOCALS ONLY"),
+                            selectedIndex = settings.hapticMode.ordinal,
+                            onSelect = { vm.setHapticMode(HapticMode.entries[it]) }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("HAPTIC INTENSITY", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                        Spacer(Modifier.height(4.dp))
+                        NothingSegmentedControl(
+                            items = listOf("LIGHT", "MEDIUM", "STRONG"),
+                            selectedIndex = settings.hapticIntensity.ordinal,
+                            onSelect = { vm.setHapticIntensity(HapticIntensity.entries[it]) }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     ToggleRow("MECHANICAL CLICK SOUND", settings.clickSoundEnabled) { vm.setClickSound(it) }
                     ToggleRow("AUTO-FETCH LRCLIB LYRICS", settings.autoFetchLyrics) { vm.setAutoFetchLyrics(it) }
                     ToggleRow("SHOW PRONUNCIATION (ROMANIZE)", settings.showPronunciation) { vm.setShowPronunciation(it) }

@@ -55,8 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Brush
-import com.nothing.music.ui.theme.rememberArtworkTintColor
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.SortField
@@ -151,7 +149,6 @@ fun LibraryScreen(
                     currentSongId = currentSongId,
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
-                    liquidGlassTint = settings.liquidGlassArtTint,
                     onBack = { groupDetail = null },
                     onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = detail.isAlbum) },
                     onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = detail.isAlbum) },
@@ -596,7 +593,6 @@ fun GroupSongsDetailView(
     currentSongId: Long?,
     isPlaying: Boolean,
     grayscale: Boolean,
-    liquidGlassTint: Boolean = false,
     onBack: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -608,14 +604,7 @@ fun GroupSongsDetailView(
     onEditTags: (SongEntity) -> Unit
 ) {
     val colors = LocalNothingColors.current
-    val tint = rememberArtworkTintColor(
-        albumId = songs.firstOrNull { it.albumId > 0L }?.albumId ?: 0L,
-        enabled = liquidGlassTint
-    )
-    val headerMod = if (tint != null) {
-        Modifier.background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.28f), colors.background)))
-    } else Modifier
-    Column(modifier = Modifier.fillMaxSize().then(headerMod)) {
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
