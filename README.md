@@ -1,41 +1,56 @@
-# MONOTONE — Offline Nothing-Style Music Player
+# 🎧 MONOTONE — Offline Nothing-Inspired Music Player
 
-A complete, offline-only Android music player built with Kotlin, Jetpack Compose, Media3 (ExoPlayer + FFmpeg decoder), Room, and a strict monochrome Nothing OS-inspired design.
-
-## Features
-- **Strict Monochrome Nothing Design**: True black (`#000000`) dark mode + crisp light mode, dot-matrix (`DotGothic16`) + `Space Mono` typography, dot-grid backgrounds, 1dp hairline borders, dotted seekbar with wave animation, dot-matrix visualizer, and grayscale artwork (with an optional color toggle).
-- **All Local Audio Formats**: MediaStore + Storage Access Framework (SAF) folder scanning, folder exclusions, gapless playback, crossfade, playback speed, sleep timer, resume on restart, and FFmpeg software decoding (`org.jellyfin.media3:media3-ffmpeg-decoder`) for WMA, APE, ALAC, AC3, DTS, plus MIDI, MP3, FLAC, WAV, AAC, M4A, OGG, OPUS, MKA, AMR.
-- **Now Playing & Queue**: Shared-element mini player to full Now Playing transition, swipe gestures, drag-to-reorder queue, swipe-to-remove, Play Next, and Add to Queue.
-- **Normal Shuffle, Smart Shuffle & Loop**: Weighted Smart Shuffle (play count, skip rate, recency, favorites, artist/genre similarity, no back-to-back same artist) with an in-app explanation sheet, plus Off / Loop All / Loop One / A-B Loop.
-- **Playlists**: Create, rename, delete, custom gallery or dot-matrix pattern covers, drag-to-reorder, swipe-to-remove, multi-select, searchable song picker, plus built-in Favorites and Recently Played.
-- **Fast Fuzzy Search**: Accent-insensitive, typo-tolerant live search across Songs, Albums, Artists, and Genres with search history.
-- **Tag Editor**: Single and batch metadata editing (title, artist, album artist, album, genre, year, track, cover art, embedded lyrics) using JAudioTagger with Android 11+ `MediaStore.createWriteRequest` support.
-- **Lyrics & Immersive View**: Embedded tags → local `.lrc` → Room cache → optional LRCLIB (`/api/get` & `/api/search`) with bulk library fetch, manual edit, and pure-black full-screen synced lyrics view.
-- **Daily Mixes**: 3–5 on-device Daily Mixes refreshed at midnight via WorkManager.
-- **Settings**: Theme override, scan/exclude folders, crossfade, gapless, speed, grayscale toggle, haptics & mechanical click sound, 5-band Equalizer + system EQ, JSON Backup & Restore.
+> **Pure monochrome. Zero clutter. 100% offline-first.**  
+> Built with **Kotlin + Jetpack Compose + Media3 (ExoPlayer + FFmpeg)**, inspired by Nothing OS dot-matrix hardware aesthetics and fluid physics-based motion.
 
 ---
 
-## How to Get Your APK (No Coding Required)
+## ✨ What Makes Monotone Special
 
-1. **Unzip this file** on your computer. Inside, you will see `app/`, `gradle/`, `.github/`, `build.gradle.kts`, `settings.gradle.kts`, `README.md`, etc.
-2. **Create a new repository on GitHub**:
-   - Go to [github.com/new](https://github.com/new), name it (e.g. `monotone`), and click **Create repository**.
-3. **Upload the files to your GitHub repo**:
-   - **Easiest way (no Git commands needed)**: On your new GitHub repo page, click **uploading an existing file**, drag and drop ALL the unzipped files and folders (`app`, `gradle`, `.github`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `.gitignore`, `README.md`) into the upload box, and click **Commit changes**.
-   - *(Or with Git)*: Copy the unzipped files into your cloned repo folder, then run:
-     ```bash
-     git add .
-     git commit -m "Initial commit"
-     git push
-     ```
-4. **Open the Actions tab**:
-   - On your GitHub repository page, click the **Actions** tab at the top.
-   - You will see **Build Debug APK** running automatically (or click **Run workflow** to trigger it manually).
-   - Wait ~3–5 minutes for the green checkmark.
-5. **Download the APK**:
-   - Click the completed workflow run, scroll down to **Artifacts**, and click **MusicPlayer-debug-apk** to download a zip containing `app-debug.apk`.
-6. **Install on your Android phone**:
-   - Unzip `MusicPlayer-debug-apk.zip`, transfer `app-debug.apk` to your phone (or download it directly on your phone), tap it, and allow **Install from unknown sources** when prompted.
+### 🖤 Strict Monochrome & Fluid Motion
+- 🎨 **Themes:** System, Dark, Light, **Pure AMOLED Night (`#000000`)**, plus an optional **Material You Dynamic Color** toggle.
+- 🖼️ **Artwork Control:** Classic grayscale monochrome by default, or flip on **Color Artwork (Original)** in Settings anytime.
+- 🔘 **Nothing OS Visual Language:** `DotGothic16` dot-matrix display headings, `Space Mono` body typography, subtle cached dot-grid backgrounds, `1dp` hairline dividers, and a **dotted wave seekbar**.
+- 🌀 **Physics-Based Micro-Interactions:** Tactile spring-bounce buttons, smooth shared-element zoom from Mini Player to Now Playing, and animated dot-matrix visualizers.
 
-> **Note on Bundled Fonts**: The GitHub Actions workflow automatically downloads the open-source Google Fonts (`DotGothic16` and `Space Mono`) into `app/src/main/res/font/` right before compiling the APK, so no manual font setup is needed.
+### 🔊 Audiophile Playback & DJ Transitions
+- 🎼 **Plays Everything Locally:** MP3, FLAC, ALAC, WAV, APE, AAC, M4A, OGG, OPUS, MKA, AMR, MIDI, WMA, AC3, and DTS via **Media3 ExoPlayer + MIDI + Jellyfin FFmpeg**.
+- 🌌 **Spatial Audio & Lossless:** `LOSSLESS` & `SPATIAL // ATMOS` badges with Android `Spatializer` support (on compatible headphones/hardware) and `Virtualizer` fallback.
+- 🎚️ **Toggleable Song Transitions:** Switch between **Standard**, **Crossfade** (1s–12s), and **AutoMix** (DJ-style tempo time-stretching + reverb transitions, automatically off during sequential album playback).
+- 📻 **AutoPlay & Stations:** Automatically queues similar local tracks when a playlist ends, or launch an instant **Station** from any song or artist.
+- 🎛️ **5-Band Equalizer & Speed:** Built-in 5-band EQ with presets, system EQ shortcut, `0.5x–2.0x` playback speed, A-B loop, gapless playback, and sleep timer.
+
+### 🎤 Real-Time Lyrics, Pronunciation & Lyrics Studio
+- 📜 **Offline-First Priority:** Embedded tags → local `.lrc` file → Room cache → optional **LRCLIB** lookup (`/api/get` & `/api/search` preferring synced LRC).
+- 🗣️ **Real-Time Pronunciation:** On-device offline transliteration/romanization for non-Latin lyrics (Japanese, Korean, Cyrillic, etc.).
+- 🎞️ **Canvas Looping Visuals:** Ambient dot-matrix orbital visuals behind Now Playing and Lyrics.
+- 🛠️ **Built-in Lyrics Studio:** Add, edit, reorder lines, and tap **Stamp Time** while listening to create synced `.lrc` lyrics right on your phone.
+
+### 📊 Monotone Insights (Replay & Accurate Time Tracking)
+- ⏱️ **True Wall-Clock Tracking:** Measures actual audible seconds using `SystemClock.elapsedRealtime()` (ignores pauses, buffering, seeks, and audio focus loss; counts every loop with no duration cap).
+- 📅 **Monthly, Yearly Replay & All-Time:** Track **Top 5 Songs, Artists, Albums, Genres**, total hours/minutes, unique tracks, peak day, and listening milestones.
+- 📸 **Shareable Highlight Card:** Export and share a Nothing-style monochrome Insights PNG card straight from the app.
+
+### 📌 Pins, Reimagined Artist Pages & Smart Library
+- 📌 **Pin Up to 6 Favorites:** Pin songs, albums, or artists to the top of your Library with a custom default action (**Play**, **Shuffle**, or **Open**).
+- 🧑‍🎤 **Reimagined Artist Pages:** Custom dot-matrix monogram logo, curated featured release, albums row, and one-tap **Start Station**.
+- ⚡ **Fast Fuzzy Search & Smart Shuffle:** Accent-insensitive, typo-tolerant search across songs, albums, artists, and genres; **Smart Shuffle** weights favorites, real listening time, and 10s skip history.
+- 🏷️ **In-Place Tag Editor:** Edit single or batch metadata (title, artist, album, genre, year, track, cover art, embedded lyrics) with Android 11+ `MediaStore.createWriteRequest` support.
+
+### 🧩 Gestures, Widgets, Casting & Persistent Backups
+- 👆 **Swipe Gestures:** Swipe **right/left** on the Mini Player or Now Playing title to skip/go back; swipe **up/down** to expand/minimize; drag to reorder queues and playlists.
+- 📱 **Home Screen Widget & Casting:** Monochrome playback widget for your home screen + quick Cast / Wireless Audio output settings.
+- 💾 **Seamless Updates & Persistent Backups:** Signed with a consistent debug keystore for direct in-place APK updates, plus automatic local snapshots in `Documents/Monotone/monotone_auto_backup.json` so your Insights, playlists, and settings survive uninstalls.
+
+---
+
+## 🚀 How to Build & Install the APK (No Coding Needed!)
+
+1. **Fork or Upload** all files in this repository to your own GitHub repo.
+2. Open the **Actions** tab at the top of your GitHub repository.
+3. Click **Build Debug APK** → **Run workflow** (it also runs automatically on every push).
+4. Wait ~3–4 minutes for the green ✅ checkmark.
+5. Scroll down to **Artifacts** and download **`MusicPlayer-debug-apk`**.
+6. Unzip it, open **`app-debug.apk`** on your Android phone, and tap **Install**!
+
+> **Note:** GitHub Actions automatically downloads the bundled Google Fonts (`DotGothic16` & `Space Mono`) during the build, so no manual setup is required.

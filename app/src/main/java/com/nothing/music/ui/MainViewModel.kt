@@ -183,7 +183,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isScanning.value = true
             val count = c.mediaScanner.scanLibrary()
+            val restored = c.backupManager.autoRestoreFromDocumentsIfFresh()
             c.dailyMixGenerator.generateIfNeeded(force = false)
+            if (restored) _statusMessage.value = "RESTORED STATS & SETTINGS FROM BACKUP"
+
             _isScanning.value = false
             _statusMessage.value = "SCANNED $count TRACKS"
         }

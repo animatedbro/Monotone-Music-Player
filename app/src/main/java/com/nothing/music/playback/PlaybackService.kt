@@ -78,7 +78,10 @@ class PlaybackService : MediaSessionService() {
 
         exo.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying) saveResumeSnapshot(exo, app)
+                if (!isPlaying) {
+                    saveResumeSnapshot(exo, app)
+                    serviceScope.launch { app.container.backupManager.autoSaveSnapshotToDocuments() }
+                }
                 pushWidgetState(exo)
                 updateMusicHaptics(exo, app)
             }
@@ -284,7 +287,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         listeningTracker?.flushCurrentSession(force = true)
-        player?.let { saveResumeSnapshot(it, application as NothingMusicApp) }
+        val app = application as NothingMusicApp
+        player?.let { saveResumeSnapshot(it, app) }
+        serviceScope.launch { app.container.backupManager.autoSaveSnapshotToDocuments() }
         super.onTaskRemoved(rootIntent)
     }
 
