@@ -180,7 +180,7 @@ class UserPreferences(private val context: Context) {
     suspend fun setLibraryTabsOrder(tabs: List<String>) { context.dataStore.edit { it[Keys.LIBRARY_TABS] = tabs.joinToString(",") } }
     suspend fun setPinDefaultAction(a: PinAction) { context.dataStore.edit { it[Keys.PIN_ACTION] = a.name } }
     suspend fun setSort(f: SortField, asc: Boolean) { context.dataStore.edit { it[Keys.SORT_FIELD] = f.name; it[Keys.SORT_ASC] = asc } }
-    suspend fun setShuffleModes(n: Boolean, s: Boolean) { context.dataStore.edit { it[Keys.NORMAL_SHUFFLE] = n; it[Keys.SMART_SHUFFLE] = s } }
+    suspend fun setShuffleModes(normal: Boolean, smart: Boolean) { context.dataStore.edit { it[Keys.NORMAL_SHUFFLE] = normal; it[Keys.SMART_SHUFFLE] = smart } }
     suspend fun setRepeatMode(m: Int) { context.dataStore.edit { it[Keys.REPEAT_MODE] = m } }
     suspend fun setEq(e: Boolean, b: List<Int>) { context.dataStore.edit { it[Keys.EQ_ENABLED] = e; it[Keys.EQ_BANDS] = b.joinToString(",") } }
 
