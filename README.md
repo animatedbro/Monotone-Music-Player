@@ -46,3 +46,13 @@
 - 💾 **Direct In-Place Updates & Auto-Backup:** Signed with a consistent keystore for seamless APK updates without uninstalling, plus automatic JSON backups in `Documents/Monotone/monotone_auto_backup.json` so your ECHO stats, playlists, and settings survive uninstalls.
 
 ---
+
+## 🚀 How to Build & Install the APK (No Coding Needed!)
+
+1. **Upload or Fork** all files in this archive to your GitHub repository root.
+2. Open the **Actions** tab on GitHub.
+3. Click **Build Debug APK** → **Run workflow** (it also runs automatically on every push).
+4. Wait ~3–4 minutes for the green ✅ checkmark.
+5. Scroll down to **Artifacts**, download **`MusicPlayer-debug-apk`**, unzip it, and install **`app-debug.apk`** on your Android phone!
+
+> **Note:** GitHub Actions automatically downloads the bundled Google Fonts (`DotGothic16` & `Space Mono`) during the build, so no manual setup is required.

@@ -196,10 +196,9 @@ class MonotoneSquareGlanceWidget : GlanceAppWidget() {
                     .cornerRadius(22.dp)
                     .background(Color(0xFF000000))
                     .padding(12.dp)
-                    .clickable(actionStartActivity<MainActivity>()),
-                verticalAlignment = Alignment.SpaceBetween
+                    .clickable(actionStartActivity<MainActivity>())
             ) {
-                Row(modifier = GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (bmp != null) {
                         Image(
                             provider = ImageProvider(bmp),
@@ -215,12 +214,14 @@ class MonotoneSquareGlanceWidget : GlanceAppWidget() {
                             Text("DOT", style = TextStyle(color = ColorProvider(Color.White), fontSize = 12.sp, fontFamily = FontFamily.Monospace))
                         }
                     }
+                    Spacer(GlanceModifier.defaultWeight())
                     Image(
                         provider = ImageProvider(if (st.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play),
                         contentDescription = "Play",
                         modifier = GlanceModifier.size(40.dp).clickable(actionRunCallback<PlayPauseAction>())
                     )
                 }
+                Spacer(GlanceModifier.defaultWeight())
                 Column {
                     Text(st.title, maxLines = 1, style = TextStyle(color = ColorProvider(Color.White), fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace))
                     Text(st.artist, maxLines = 1, style = TextStyle(color = ColorProvider(Color(0xFF9E9E9E)), fontSize = 10.sp, fontFamily = FontFamily.Monospace))
