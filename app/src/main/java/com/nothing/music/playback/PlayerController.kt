@@ -46,7 +46,8 @@ data class PlaybackUiState(
     val abLoopEndMs: Long? = null,
     val sleepTimerRemainingSec: Int? = null,
     val audioSessionId: Int = 0,
-    val isSpatialAudioHardwareSupported: Boolean = false
+    val isSpatialAudioHardwareSupported: Boolean = false,
+    val isAutoMixing: Boolean = false
 )
 
 class PlayerController(
@@ -145,6 +146,31 @@ class PlayerController(
                         durationMs = if (dur > 0L) dur else (_state.value.currentSong?.durationMs ?: 0L),
                         isPlaying = ctrl.isPlaying
                     )
+                    if (ctrl.isPlaying) {
+                        val amFuture = ctrl.sendCustomCommand(
+                            SessionCommand(PlaybackService.CMD_GET_AUTOMIX_STATE, Bundle.EMPTY),
+                            Bundle.EMPTY
+                        )
+                        amFuture.addListener({
+                            runCatching {
+                                val res = amFuture.get().extras
+                                val mixing = res.getBoolean("isAutoMixing", false)
+                                val crossed = res.getBoolean("midpointCrossed", false)
+                                val activeId = res.getLong("activeSongId", -1L)
+                                val activePos = res.getLong("activePositionMs", pos)
+                                val activeDur = res.getLong("activeDurationMs", dur)
+                                val activeSong = if (crossed && activeId > 0L) songLookup[activeId] else _state.value.currentSong
+                                _state.value = _state.value.copy(
+                                    isAutoMixing = mixing,
+                                    currentSong = activeSong ?: _state.value.currentSong,
+                                    positionMs = if (crossed) activePos else _state.value.positionMs,
+                                    durationMs = if (crossed && activeDur > 0L) activeDur else _state.value.durationMs
+                                )
+                            }
+                        }, ContextCompat.getMainExecutor(context))
+                    } else if (_state.value.isAutoMixing) {
+                        _state.value = _state.value.copy(isAutoMixing = false)
+                    }
                 }
                 delay(200L)
             }

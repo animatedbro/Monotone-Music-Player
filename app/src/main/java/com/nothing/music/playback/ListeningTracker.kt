@@ -35,6 +35,7 @@ class ListeningTracker(
     private var mediaTimeMs: Long = 0L
     private var playCounted: Boolean = false
     private var songDurationMs: Long = 0L
+    @Volatile private var autoMixHandoffSongId: Long = -1L
 
     private var titleSnapshot: String = ""
     private var artistSnapshot: String = ""
@@ -57,7 +58,42 @@ class ListeningTracker(
         }
     }
 
+    fun onAutoMixMidpointHandoff(nextItem: MediaItem?) {
+        val nextId = nextItem?.mediaId?.toLongOrNull() ?: -1L
+        if (nextId <= 0L || nextId == currentSongId) return
+        accumulateDelta()
+        val prevSongId = currentSongId
+        val prevListened = listenedMs
+        flushCurrentSession(force = true)
+        if (prevSongId > 0L && prevListened > 0L) {
+            scope.launch(Dispatchers.IO) {
+                db.historyDao().insert(
+                    PlayHistoryEntity(
+                        songId = prevSongId,
+                        playedAt = System.currentTimeMillis(),
+                        durationPlayedMs = prevListened,
+                        completed = true,
+                        skipped = false
+                    )
+                )
+            }
+        }
+        autoMixHandoffSongId = nextId
+        startNewSession(nextItem)
+        if (player.isPlaying) {
+            lastElapsedMs = SystemClock.elapsedRealtime()
+            lastFlushElapsedMs = lastElapsedMs
+            startTicker()
+        }
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val incomingId = mediaItem?.mediaId?.toLongOrNull() ?: -1L
+        if (incomingId > 0L && incomingId == autoMixHandoffSongId) {
+            autoMixHandoffSongId = -1L
+            return
+        }
+        autoMixHandoffSongId = -1L
         accumulateDelta()
         val prevSongId = currentSongId
         val prevListened = listenedMs

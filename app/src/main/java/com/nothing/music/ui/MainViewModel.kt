@@ -21,6 +21,7 @@ import com.nothing.music.data.prefs.HapticIntensity
 import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
+import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
 import com.nothing.music.data.tags.TagEditRequest
 import com.nothing.music.data.tags.TagEditResult
@@ -28,6 +29,7 @@ import com.nothing.music.domain.SearchEngine
 import com.nothing.music.domain.SearchResults
 import com.nothing.music.data.db.ListeningEventEntity
 import com.nothing.music.data.db.PinnedItemEntity
+import com.nothing.music.worker.AutoMixAnalysisWorker
 import com.nothing.music.worker.BulkLyricsWorker
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +73,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val allSongs: StateFlow<List<SongEntity>> = db.songDao().observeAllSongs()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val analyzedSongCount: StateFlow<Int> = db.songAnalysisDao().observeAnalyzedCount()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     val sortedSongs: StateFlow<List<SongEntity>> = combine(allSongs, settings) { songs, s ->
         val cmp: Comparator<SongEntity> = when (s.sortField) {
@@ -195,6 +200,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             c.dailyMixGenerator.generateIfNeeded(force = false)
             if (restored) _statusMessage.value = "RESTORED STATS & SETTINGS FROM BACKUP"
 
+            AutoMixAnalysisWorker.enqueue(app, replace = false)
             _isScanning.value = false
             _statusMessage.value = "SCANNED $count TRACKS"
         }
@@ -438,6 +444,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setHapticMode(m: HapticMode) = viewModelScope.launch { c.preferences.setHapticMode(m) }
     fun setHapticIntensity(i: HapticIntensity) = viewModelScope.launch { c.preferences.setHapticIntensity(i) }
     fun setTransitionMode(m: TransitionMode) = viewModelScope.launch { c.preferences.setTransitionMode(m) }
+    fun setAutoMixEnabled(v: Boolean) = viewModelScope.launch { c.preferences.setAutoMixEnabled(v) }
+    fun setAutoMixLength(l: AutoMixLength) = viewModelScope.launch { c.preferences.setAutoMixLength(l) }
+    fun triggerAutoMixReanalysis() {
+        AutoMixAnalysisWorker.enqueue(app, replace = true)
+        _statusMessage.value = "AUTOMIX ANALYSIS STARTED IN BACKGROUND"
+    }
     fun setAutoMixEffects(v: Boolean) = viewModelScope.launch { c.preferences.setAutoMixEffects(v) }
     fun setAutoPlay(v: Boolean) = viewModelScope.launch { c.preferences.setAutoPlayEnabled(v) }
     fun setSpatialAudio(v: Boolean) = viewModelScope.launch { c.preferences.setSpatialAudioEnabled(v); c.playerController.refreshAudioFx() }

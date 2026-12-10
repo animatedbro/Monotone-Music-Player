@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".NothingMusicApp"
@@ -37,6 +38,15 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.NothingMusic">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"
@@ -56,52 +66,112 @@
         </receiver>
 
         <receiver
-            android:name=".widget.MonotoneWidgetProvider"
+            android:name=".widget.WidgetBootReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.nothing.music.WIDGET_PLAY_PAUSE" />
-                <action android:name="com.nothing.music.WIDGET_NEXT" />
-                <action android:name="com.nothing.music.WIDGET_PREV" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/monotone_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.MonotoneCompactWidgetReceiver"
-            android:exported="true"
-            android:label="Monotone Compact (4x1)">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_compact_info" />
         </receiver>
 
         <receiver
-            android:name=".widget.MonotoneSquareWidgetReceiver"
+            android:name=".widget.NowPlayingSmallReceiver"
             android:exported="true"
-            android:label="Monotone Square (2x2)">
+            android:label="@string/widget_np_small_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_square_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_np_small_info" />
         </receiver>
 
         <receiver
-            android:name=".widget.MonotoneExpandedWidgetReceiver"
+            android:name=".widget.NowPlayingMediumReceiver"
             android:exported="true"
-            android:label="Monotone Player (4x2)">
+            android:label="@string/widget_np_medium_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_expanded_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_np_medium_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NowPlayingLargeReceiver"
+            android:exported="true"
+            android:label="@string/widget_np_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_np_large_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RecentlyPlayedReceiver"
+            android:exported="true"
+            android:label="@string/widget_recent_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_recent_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DailyFiveReceiver"
+            android:exported="true"
+            android:label="@string/widget_daily_five_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daily_five_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MonthlyTopFiveReceiver"
+            android:exported="true"
+            android:label="@string/widget_monthly_top_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_monthly_top_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FavoritesMixReceiver"
+            android:exported="true"
+            android:label="@string/widget_favorites_mix_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_favorites_mix_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.QuickControlsReceiver"
+            android:exported="true"
+            android:label="@string/widget_quick_controls_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_controls_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ListeningTimeReceiver"
+            android:exported="true"
+            android:label="@string/widget_listening_time_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_listening_time_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WrappedCountdownReceiver"
+            android:exported="true"
+            android:label="@string/widget_wrapped_countdown_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wrapped_countdown_info" />
         </receiver>
     </application>
 

@@ -246,3 +246,18 @@ interface ArtistCacheDao {
     @Query("DELETE FROM artist_cache")
     suspend fun clearAll()
 }
+
+@Dao
+interface SongAnalysisDao {
+    @Query("SELECT * FROM song_analysis WHERE songId = :songId")
+    suspend fun getAnalysis(songId: Long): SongAnalysisEntity?
+
+    @Query("SELECT COUNT(*) FROM song_analysis")
+    fun observeAnalyzedCount(): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(analysis: SongAnalysisEntity)
+
+    @Query("DELETE FROM song_analysis")
+    suspend fun clearAll()
+}

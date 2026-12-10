@@ -189,9 +189,21 @@ fun NowPlayingScreen(
                         letterSpacing = 1.6.sp,
                         color = Color(0xFFBDBDBD)
                     )
-                    if (isLossless || settings.spatialAudioEnabled) {
+                    if (isLossless || settings.spatialAudioEnabled || playback.isAutoMixing) {
                         Spacer(Modifier.height(2.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (playback.isAutoMixing) {
+                                Text(
+                                    "AUTOMIX // BLEND",
+                                    fontFamily = DotMatrixFont,
+                                    fontSize = 9.sp,
+                                    color = Color.Black,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Color.White)
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
                             if (isLossless) {
                                 Text("LOSSLESS", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 8.sp, color = Color.White)
                             }

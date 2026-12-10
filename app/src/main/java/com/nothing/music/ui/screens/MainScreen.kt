@@ -69,7 +69,11 @@ import com.nothing.music.ui.theme.SpaceMonoFont
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainScreen(vm: MainViewModel) {
+fun MainScreen(
+    vm: MainViewModel,
+    openRoute: String? = null,
+    onRouteHandled: () -> Unit = {}
+) {
     val colors = LocalNothingColors.current
     val playback by vm.playbackState.collectAsState()
     val settings by vm.settings.collectAsState()
@@ -83,6 +87,23 @@ fun MainScreen(vm: MainViewModel) {
     var showStats by remember { mutableStateOf(false) }
     var showStandBy by remember { mutableStateOf(false) }
     var nowPlayingArtist by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(openRoute) {
+        when (openRoute) {
+            "now_playing" -> {
+                showStats = false
+                showSettings = false
+                showNowPlaying = true
+                onRouteHandled()
+            }
+            "wrapped" -> {
+                showNowPlaying = false
+                showSettings = false
+                showStats = true
+                onRouteHandled()
+            }
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusMessage) {

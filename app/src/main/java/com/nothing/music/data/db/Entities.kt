@@ -149,3 +149,21 @@ data class ArtistCacheEntity(
     val localPath: String?,
     val fetchedAt: Long
 )
+
+@Entity(tableName = "song_analysis")
+data class SongAnalysisEntity(
+    @PrimaryKey val songId: Long,
+    val fileModifiedMs: Long,
+    val fileSizeBytes: Long,
+    val bpm: Float,
+    val beatOffsetMs: Long,
+    val camelotKey: String,
+    val energy: Float,
+    val confidence: Float,
+    val leadingSilenceMs: Long,
+    val trailingSilenceMs: Long,
+    val introEndMs: Long,
+    val outroStartMs: Long,
+    val isGaplessAlbum: Boolean,
+    val analyzedAt: Long = System.currentTimeMillis()
+)

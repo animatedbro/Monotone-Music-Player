@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg" android:orientation="vertical" android:padding="14dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DAILY 5" android:textColor="#FFFFFF" android:textSize="13sp" android:fontFamily="monospace" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01  TRACK ONE" android:textColor="#FFFFFF" android:textSize="11sp" android:fontFamily="monospace" android:paddingTop="8dp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="02  TRACK TWO" android:textColor="#8A8A8A" android:textSize="11sp" android:fontFamily="monospace" android:paddingTop="4dp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="03  TRACK THREE" android:textColor="#8A8A8A" android:textSize="11sp" android:fontFamily="monospace" android:paddingTop="4dp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="04  TRACK FOUR" android:textColor="#8A8A8A" android:textSize="11sp" android:fontFamily="monospace" android:paddingTop="4dp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05  TRACK FIVE" android:textColor="#8A8A8A" android:textSize="11sp" android:fontFamily="monospace" android:paddingTop="4dp" />
+</LinearLayout>

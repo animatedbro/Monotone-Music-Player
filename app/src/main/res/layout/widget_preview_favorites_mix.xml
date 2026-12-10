@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg" android:orientation="vertical" android:padding="14dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FAVORITES" android:textColor="#FFFFFF" android:textSize="13sp" android:fontFamily="monospace" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SHUFFLE MIX" android:textColor="#8A8A8A" android:textSize="10sp" android:fontFamily="monospace" />
+    <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+    <View android:layout_width="12dp" android:layout_height="12dp" android:layout_gravity="end" android:background="@drawable/widget_preview_red_dot" />
+</LinearLayout>

@@ -20,6 +20,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
+enum class AutoMixLength { SHORT, AUTO, LONG }
 enum class PinAction { PLAY, SHUFFLE, OPEN }
 enum class HapticMode { FULL_MIX, VOCALS_ONLY }
 enum class HapticIntensity { LIGHT, MEDIUM, STRONG }
@@ -35,7 +36,9 @@ data class AppSettings(
     val hapticMode: HapticMode = HapticMode.FULL_MIX,
     val hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
     val clickSoundEnabled: Boolean = false,
-    val transitionMode: TransitionMode = TransitionMode.STANDARD,
+    val transitionMode: TransitionMode = TransitionMode.AUTOMIX,
+    val autoMixEnabled: Boolean = true,
+    val autoMixLength: AutoMixLength = AutoMixLength.AUTO,
     val crossfadeMs: Int = 3000,
     val autoMixEffectsEnabled: Boolean = true,
     val gaplessEnabled: Boolean = true,
@@ -80,6 +83,8 @@ class UserPreferences(private val context: Context) {
         val HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
         val CLICK_SOUND = booleanPreferencesKey("click_sound")
         val TRANSITION_MODE = stringPreferencesKey("transition_mode")
+        val AUTOMIX_ENABLED = booleanPreferencesKey("automix_enabled")
+        val AUTOMIX_LENGTH = stringPreferencesKey("automix_length")
         val CROSSFADE_MS = intPreferencesKey("crossfade_ms")
         val AUTOMIX_FX = booleanPreferencesKey("automix_fx")
         val GAPLESS = booleanPreferencesKey("gapless")
@@ -110,7 +115,8 @@ class UserPreferences(private val context: Context) {
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM
         val sort = prefs[Keys.SORT_FIELD]?.let { runCatching { SortField.valueOf(it) }.getOrNull() } ?: SortField.TITLE
-        val trans = prefs[Keys.TRANSITION_MODE]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() } ?: TransitionMode.STANDARD
+        val trans = prefs[Keys.TRANSITION_MODE]?.let { runCatching { TransitionMode.valueOf(it) }.getOrNull() } ?: TransitionMode.AUTOMIX
+        val amLen = prefs[Keys.AUTOMIX_LENGTH]?.let { runCatching { AutoMixLength.valueOf(it) }.getOrNull() } ?: AutoMixLength.AUTO
         val pinAct = prefs[Keys.PIN_ACTION]?.let { runCatching { PinAction.valueOf(it) }.getOrNull() } ?: PinAction.OPEN
         val hMode = prefs[Keys.HAPTIC_MODE]?.let { runCatching { HapticMode.valueOf(it) }.getOrNull() } ?: HapticMode.FULL_MIX
         val hInt = prefs[Keys.HAPTIC_INTENSITY]?.let { runCatching { HapticIntensity.valueOf(it) }.getOrNull() } ?: HapticIntensity.MEDIUM
@@ -130,6 +136,8 @@ class UserPreferences(private val context: Context) {
             hapticIntensity = hInt,
             clickSoundEnabled = prefs[Keys.CLICK_SOUND] ?: false,
             transitionMode = trans,
+            autoMixEnabled = prefs[Keys.AUTOMIX_ENABLED] ?: true,
+            autoMixLength = amLen,
             crossfadeMs = prefs[Keys.CROSSFADE_MS] ?: 3000,
             autoMixEffectsEnabled = prefs[Keys.AUTOMIX_FX] ?: true,
             gaplessEnabled = prefs[Keys.GAPLESS] ?: true,
@@ -186,6 +194,8 @@ class UserPreferences(private val context: Context) {
     suspend fun setHapticIntensity(i: HapticIntensity) { context.dataStore.edit { it[Keys.HAPTIC_INTENSITY] = i.name } }
     suspend fun setClickSoundEnabled(v: Boolean) { context.dataStore.edit { it[Keys.CLICK_SOUND] = v } }
     suspend fun setTransitionMode(m: TransitionMode) { context.dataStore.edit { it[Keys.TRANSITION_MODE] = m.name } }
+    suspend fun setAutoMixEnabled(v: Boolean) { context.dataStore.edit { it[Keys.AUTOMIX_ENABLED] = v } }
+    suspend fun setAutoMixLength(l: AutoMixLength) { context.dataStore.edit { it[Keys.AUTOMIX_LENGTH] = l.name } }
     suspend fun setCrossfadeMs(ms: Int) { context.dataStore.edit { it[Keys.CROSSFADE_MS] = ms } }
     suspend fun setAutoMixEffects(v: Boolean) { context.dataStore.edit { it[Keys.AUTOMIX_FX] = v } }
     suspend fun setGaplessEnabled(v: Boolean) { context.dataStore.edit { it[Keys.GAPLESS] = v } }

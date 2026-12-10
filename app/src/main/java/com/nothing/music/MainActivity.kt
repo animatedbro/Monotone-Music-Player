@@ -1,6 +1,7 @@
 package com.nothing.music
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -22,13 +23,16 @@ import com.nothing.music.ui.theme.NothingTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+    private val pendingRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
         enableEdgeToEdge()
         setContent {
             val settings by vm.settings.collectAsState()
             var hasPermission by remember { mutableStateOf(checkAudioPermission()) }
+            val route by pendingRoute
 
             NothingTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
                 if (hasPermission) {
@@ -37,7 +41,11 @@ class MainActivity : ComponentActivity() {
                             vm.scanLibrary()
                         }
                     }
-                    MainScreen(vm = vm)
+                    MainScreen(
+                        vm = vm,
+                        openRoute = route,
+                        onRouteHandled = { pendingRoute.value = null }
+                    )
                 } else {
                     PermissionScreen(
                         onPermissionGranted = {
@@ -50,6 +58,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingRoute.value = intent.getStringExtra(EXTRA_OPEN_ROUTE)
+    }
+
     private fun checkAudioPermission(): Boolean {
         val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
@@ -57,5 +71,9 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
         return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+    }
+
+    companion object {
+        const val EXTRA_OPEN_ROUTE = "open_route"
     }
 }

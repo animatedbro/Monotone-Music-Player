@@ -43,8 +43,12 @@ import com.nothing.music.data.prefs.HapticIntensity
 import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
+import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
 import com.nothing.music.ui.MainViewModel
+import com.nothing.music.widget.WidgetStateStore
+import com.nothing.music.widget.WidgetThemeOption
+import com.nothing.music.widget.WidgetUpdater
 import com.nothing.music.ui.components.DotGridBackground
 import com.nothing.music.ui.components.NothingHairlineDivider
 import com.nothing.music.ui.components.NothingSegmentedControl
@@ -61,6 +65,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val settings by vm.settings.collectAsState()
     val playback by vm.playbackState.collectAsState()
+    val allSongs by vm.allSongs.collectAsState()
+    val analyzedCount by vm.analyzedSongCount.collectAsState()
     val bulkProgress by vm.bulkLyricsProgress.collectAsState()
     var showEq by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -148,8 +154,39 @@ fun SettingsScreen(
                         )
                     }
                     if (settings.transitionMode == TransitionMode.AUTOMIX) {
-                        Text("ANALYZES BPM, RHYTHM & SILENCE TO BEAT-MATCH, FILTER-FADE, OR BACK OFF AUTOMATICALLY.", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textSecondary)
-                        ToggleRow("AUTOMIX DJ EFFECTS (REVERB / STRETCH)", settings.autoMixEffectsEnabled) { vm.setAutoMixEffects(it) }
+                        Spacer(Modifier.height(6.dp))
+                        ToggleRow("AUTOMIX (SHUFFLE & PLAYLISTS)", settings.autoMixEnabled) { vm.setAutoMixEnabled(it) }
+                        if (settings.autoMixEnabled) {
+                            Text("TRANSITION LENGTH", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                            Spacer(Modifier.height(4.dp))
+                            NothingSegmentedControl(
+                                items = listOf("SHORT", "AUTO", "LONG"),
+                                selectedIndex = settings.autoMixLength.ordinal,
+                                onSelect = { vm.setAutoMixLength(AutoMixLength.entries[it]) }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "ANALYZED $analyzedCount / ${allSongs.size} SONGS",
+                                    fontFamily = SpaceMonoFont,
+                                    fontSize = 10.sp,
+                                    color = colors.textSecondary
+                                )
+                                OutlinedButton(onClick = { vm.triggerAutoMixReanalysis() }) {
+                                    Text("RE-ANALYZE", fontFamily = SpaceMonoFont, fontSize = 9.sp, color = colors.textPrimary)
+                                }
+                            }
+                            Text(
+                                "OFFLINE BPM, KEY (CAMELOT), INTRO/OUTRO & BASS-SWAP BLENDING. OFF FOR ALBUMS & GAPLESS.",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 9.sp,
+                                color = colors.textSecondary
+                            )
+                        }
                     }
                     ToggleRow("GAPLESS PLAYBACK", settings.gaplessEnabled) { vm.setGapless(it) }
                     ToggleRow("AUTOPLAY SIMILAR TRACKS", settings.autoPlayEnabled) { vm.setAutoPlay(it) }
@@ -184,8 +221,39 @@ fun SettingsScreen(
                     OutlinedButton(onClick = { vm.clearArtistArtCache() }, modifier = Modifier.fillMaxWidth()) {
                         Text("CLEAR ARTIST ARTWORK CACHE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
                     }
+                }
+
+                item {
+                    NothingHairlineDivider()
+                    Spacer(Modifier.height(10.dp))
+                    SectionHeader("WIDGETS")
+                    Spacer(Modifier.height(6.dp))
+                    var defaultWidgetTheme by remember { mutableStateOf(WidgetStateStore.getDefaultTheme(context)) }
+                    Text("DEFAULT WIDGET LOOK", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                    Spacer(Modifier.height(4.dp))
+                    NothingSegmentedControl(
+                        items = listOf("SYS", "BLACK", "WHITE", "TRANS"),
+                        selectedIndex = defaultWidgetTheme.ordinal,
+                        onSelect = { idx ->
+                            val opt = WidgetThemeOption.entries[idx]
+                            defaultWidgetTheme = opt
+                            WidgetStateStore.setDefaultTheme(context, opt)
+                            WidgetUpdater.refreshAll(context)
+                        }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            WidgetUpdater.refreshAll(context)
+                            vm.showMessage("WIDGETS REFRESHED")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("REFRESH ALL WIDGETS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        "WIDGETS: LONG-PRESS HOME SCREEN -> WIDGETS -> MONOTONE (COMPACT 4x1, SQUARE 2x2, PLAYER 4x2).",
+                        "10 MONOCHROME DOT-MATRIX WIDGETS: LONG-PRESS HOME SCREEN -> WIDGETS -> MONOTONE. LONG-PRESS ANY WIDGET TO SWITCH BETWEEN SYSTEM, BLACK, WHITE, OR TRANSPARENT.",
                         fontFamily = SpaceMonoFont,
                         fontSize = 9.sp,
                         color = colors.textSecondary

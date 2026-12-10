@@ -18,9 +18,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Download bundled Google Fonts (DotGothic16 & Space Mono)
+      - name: Download bundled Google Fonts (Doto, DotGothic16 & Space Mono)
         run: |
-          mkdir -p app/src/main/res/font
+          mkdir -p app/src/main/res/font app/src/main/assets/licenses
+          if [ ! -f app/src/main/res/font/doto_regular.ttf ]; then
+            curl -fsSL -o app/src/main/res/font/doto_regular.ttf "https://github.com/google/fonts/raw/main/ofl/doto/Doto%5BROND%2Cwght%5D.ttf"
+          fi
+          if [ ! -f app/src/main/assets/licenses/DOTO_OFL.txt ]; then
+            curl -fsSL -o app/src/main/assets/licenses/DOTO_OFL.txt "https://github.com/google/fonts/raw/main/ofl/doto/OFL.txt"
+          fi
           if [ ! -f app/src/main/res/font/dotgothic16_regular.ttf ]; then
             curl -fsSL -o app/src/main/res/font/dotgothic16_regular.ttf "https://github.com/google/fonts/raw/main/ofl/dotgothic16/DotGothic16-Regular.ttf"
           fi

@@ -16,9 +16,10 @@ import androidx.room.RoomDatabase
         DailyMixEntity::class,
         ListeningEventEntity::class,
         PinnedItemEntity::class,
-        ArtistCacheEntity::class
+        ArtistCacheEntity::class,
+        SongAnalysisEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun listeningEventDao(): ListeningEventDao
     abstract fun pinnedItemDao(): PinnedItemDao
     abstract fun artistCacheDao(): ArtistCacheDao
+    abstract fun songAnalysisDao(): SongAnalysisDao
 
     companion object {
         fun create(context: Context): AppDatabase {
