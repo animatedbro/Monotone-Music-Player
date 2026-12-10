@@ -1,6 +1,10 @@
 package com.nothing.music.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.ui.theme.rememberReducedMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -446,10 +450,18 @@ fun StatsScreen(
 @Composable
 private fun DottedStatBar(fraction: Float, modifier: Modifier = Modifier) {
     val colors = LocalNothingColors.current
+    val reducedMotion = rememberReducedMotion()
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val animFraction by animateFloatAsState(
+        targetValue = if (revealed || reducedMotion) fraction else 0f,
+        animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(420),
+        label = "statBarFill"
+    )
     Canvas(modifier = modifier.fillMaxWidth().height(8.dp)) {
         val totalDots = 34
         val step = size.width / (totalDots - 1).coerceAtLeast(1)
-        val litCount = (fraction * totalDots).toInt().coerceIn(1, totalDots)
+        val litCount = (animFraction * totalDots).toInt().coerceIn(1, totalDots)
         val y = size.height / 2f
         for (i in 0 until totalDots) {
             val lit = i < litCount

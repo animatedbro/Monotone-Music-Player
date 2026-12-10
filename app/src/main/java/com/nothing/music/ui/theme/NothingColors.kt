@@ -50,4 +50,6 @@ val LightNothingPalette = NothingPalette(
     invertedText = Color(0xFFFFFFFF)
 )
 
+val NothingRed = Color(0xFFD71921)
+
 val LocalNothingColors = staticCompositionLocalOf { DarkNothingPalette }

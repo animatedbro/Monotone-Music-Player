@@ -251,7 +251,7 @@ fun AddToPlaylistDialog(
                         }
                         NothingHairlineDivider()
                     }
-                    items(playlists) { item ->
+                    items(playlists, key = { it.playlist.id }) { item ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

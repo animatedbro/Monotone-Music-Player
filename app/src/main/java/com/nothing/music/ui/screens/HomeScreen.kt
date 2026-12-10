@@ -343,7 +343,7 @@ private fun HorizontalSongSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(songs.size) { idx ->
+            items(songs.size, key = { idx -> "${title}_${songs[idx].id}_$idx" }) { idx ->
                 val song = songs[idx]
                 Column(
                     modifier = Modifier

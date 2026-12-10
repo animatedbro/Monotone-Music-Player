@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -134,6 +135,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val song = state.currentSong
         if (song == null) flowOf(null) else c.lyricsRepository.observeLyrics(song.id)
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    val currentSongBpm: StateFlow<Float> = currentSongId.flatMapLatest { id ->
+        if (id == null) flowOf(110f)
+        else flow {
+            emit(db.songAnalysisDao().getAnalysis(id)?.bpm?.takeIf { it in 55f..210f } ?: 110f)
+        }.flowOn(Dispatchers.IO)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, 110f)
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()

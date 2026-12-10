@@ -5,15 +5,17 @@ import android.media.AudioManager
 import android.net.Uri
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.composed
@@ -68,6 +70,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
+import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.ui.theme.NothingRed
+import com.nothing.music.ui.theme.rememberReducedMotion
+import com.nothing.music.ui.theme.tactilePress
 import com.nothing.music.ui.theme.SpaceMonoFont
 import kotlin.math.PI
 import kotlin.math.sin
@@ -191,36 +197,58 @@ fun NothingSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNothingColors.current
-    Row(
+    val reducedMotion = rememberReducedMotion()
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .border(1.dp, colors.border, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .background(colors.surface)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(3.dp)
     ) {
-        items.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) colors.invertedBg else Color.Transparent)
-                    .clickable { onSelect(index) }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label.uppercase(),
-                    fontFamily = SpaceMonoFont,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.sp,
-                    color = if (selected) colors.invertedText else colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        val count = items.size.coerceAtLeast(1)
+        val slotWidth = maxWidth / count
+        val clampedIndex = selectedIndex.coerceIn(0, count - 1)
+        val indicatorOffset by animateDpAsState(
+            targetValue = slotWidth * clampedIndex,
+            animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.CONTROL_MS),
+            label = "segIndicator"
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(slotWidth)
+                .height(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(colors.invertedBg)
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            items.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) colors.invertedText else colors.textSecondary,
+                    animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.CONTROL_MS),
+                    label = "segText"
                 )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label.uppercase(),
+                        fontFamily = SpaceMonoFont,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.sp,
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -234,29 +262,37 @@ fun DotMatrixPlayButton(
     size: Dp = 68.dp
 ) {
     val colors = LocalNothingColors.current
+    val reducedMotion = rememberReducedMotion()
+    val morph by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(180),
+        label = "playPauseMorph"
+    )
     Box(
         modifier = modifier
             .size(size)
+            .tactilePress(pressedScale = 0.91f, onClick = onClick)
             .clip(CircleShape)
             .background(colors.invertedBg)
-            .border(1.dp, colors.border, CircleShape)
-            .clickable(onClick = onClick),
+            .border(1.dp, colors.border, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(size * 0.44f)) {
             val dotR = this.size.minDimension * 0.085f
             val c = colors.invertedText
-            if (isPlaying) {
-                // Two vertical dot columns for Pause
-                val leftX = this.size.width * 0.30f
-                val rightX = this.size.width * 0.70f
+            // Pause dots fade/slide in as morph -> 1f
+            if (morph > 0.01f) {
+                val leftX = this.size.width * (0.26f + 0.04f * morph)
+                val rightX = this.size.width * (0.74f - 0.04f * morph)
                 for (row in 0..3) {
                     val y = this.size.height * (0.16f + row * 0.22f)
-                    drawCircle(c, dotR, Offset(leftX, y))
-                    drawCircle(c, dotR, Offset(rightX, y))
+                    drawCircle(c.copy(alpha = morph), dotR * (0.7f + 0.3f * morph), Offset(leftX, y))
+                    drawCircle(c.copy(alpha = morph), dotR * (0.7f + 0.3f * morph), Offset(rightX, y))
                 }
-            } else {
-                // Dot-matrix Play triangle
+            }
+            // Play triangle dots fade/scale out as morph -> 1f
+            val playAlpha = 1f - morph
+            if (playAlpha > 0.01f) {
                 val cols = listOf(
                     0.22f to listOf(0.15f, 0.38f, 0.62f, 0.85f),
                     0.46f to listOf(0.27f, 0.50f, 0.73f),
@@ -265,7 +301,11 @@ fun DotMatrixPlayButton(
                 )
                 cols.forEach { (xf, yList) ->
                     yList.forEach { yf ->
-                        drawCircle(c, dotR, Offset(this.size.width * xf, this.size.height * yf))
+                        drawCircle(
+                            c.copy(alpha = playAlpha),
+                            dotR * (0.7f + 0.3f * playAlpha),
+                            Offset(this.size.width * xf, this.size.height * yf)
+                        )
                     }
                 }
             }
@@ -275,30 +315,39 @@ fun DotMatrixPlayButton(
 
 @Composable
 fun DottedSeekBar(
-    positionMs: Long,
+    positionMs: Long = 0L,
     durationMs: Long,
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     hapticsEnabled: Boolean = true,
+    bpm: Float = 110f,
+    positionProvider: (() -> Long)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalNothingColors.current
     val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val isDragging = dragFraction != null
 
-    val infiniteTransition = rememberInfiniteTransition(label = "dotWave")
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wavePhase"
+    val headScale by animateFloatAsState(
+        targetValue = if (isDragging && !reducedMotion) 1.38f else 1f,
+        animationSpec = NothingMotion.TactilePressSpring,
+        label = "seekHeadScale"
     )
 
-    val fraction = dragFraction ?: if (durationMs > 0L) {
-        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val wavePhase = if (isPlaying && !reducedMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "dotWave")
+        val phase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(NothingMotion.beatCycleMs(bpm, 2f), easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wavePhase"
+        )
+        phase
     } else 0f
 
     Canvas(
@@ -335,6 +384,11 @@ fun DottedSeekBar(
                 )
             }
     ) {
+        val pos = positionProvider?.invoke() ?: positionMs
+        val fraction = dragFraction ?: if (durationMs > 0L) {
+            (pos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        } else 0f
+
         val totalDots = 46
         val step = size.width / (totalDots - 1).coerceAtLeast(1)
         val centerY = size.height / 2f
@@ -343,15 +397,19 @@ fun DottedSeekBar(
         for (i in 0 until totalDots) {
             val x = i * step
             val isPlayed = i <= activeIdx
-            val waveY = if (isPlaying && isPlayed) {
-                sin(wavePhase - i * 0.45f) * 3.5.dp.toPx()
+            val waveY = if (isPlaying && !reducedMotion && isPlayed) {
+                sin(wavePhase - i * 0.45f) * 3.2.dp.toPx()
             } else 0f
             val radius = when {
-                i == activeIdx -> 4.2.dp.toPx()
+                i == activeIdx -> 4.2.dp.toPx() * headScale
                 isPlayed -> 2.1.dp.toPx()
                 else -> 1.3.dp.toPx()
             }
-            val dotColor = if (isPlayed) colors.textPrimary else colors.textMuted
+            val dotColor = when {
+                i == activeIdx -> NothingRed
+                isPlayed -> colors.textPrimary
+                else -> colors.textMuted
+            }
             drawCircle(
                 color = dotColor,
                 radius = radius,
@@ -366,19 +424,24 @@ fun DotMatrixVisualizer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     columns: Int = 8,
-    rows: Int = 5
+    rows: Int = 5,
+    bpm: Float = 110f
 ) {
     val colors = LocalNothingColors.current
-    val transition = rememberInfiniteTransition(label = "viz")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "vizPhase"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val phase = if (isPlaying && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "viz")
+        val p by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(NothingMotion.beatCycleMs(bpm, 2f), easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "vizPhase"
+        )
+        p
+    } else 0f
 
     Canvas(modifier = modifier) {
         val colStep = size.width / columns
@@ -569,42 +632,30 @@ fun formatDuration(ms: Long): String {
     return "%02d:%02d".format(min, sec)
 }
 
-fun Modifier.springBounceClickable(onClick: () -> Unit): Modifier = composed {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-        label = "springBounce"
-    )
-    this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = onClick
-        )
-}
+fun Modifier.springBounceClickable(onClick: () -> Unit): Modifier =
+    tactilePress(pressedScale = 0.92f, onClick = onClick)
 
 @Composable
 fun CanvasLoopVisual(
     isPlaying: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bpm: Float = 110f
 ) {
     val colors = LocalNothingColors.current
-    val transition = rememberInfiniteTransition(label = "canvasLoop")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "canvasPhase"
-    )
+    val reducedMotion = rememberReducedMotion()
+    val phase = if (isPlaying && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "canvasLoop")
+        val p by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(NothingMotion.beatCycleMs(bpm, 8f), easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "canvasPhase"
+        )
+        p
+    } else 0f
     Canvas(modifier = modifier.fillMaxSize()) {
         val cx = size.width / 2f
         val cy = size.height / 2f

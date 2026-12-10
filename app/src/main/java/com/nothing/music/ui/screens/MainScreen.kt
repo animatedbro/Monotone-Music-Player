@@ -3,10 +3,24 @@ package com.nothing.music.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.ui.theme.NothingRed
+import com.nothing.music.ui.theme.rememberReducedMotion
+import com.nothing.music.ui.theme.tactilePress
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,6 +81,16 @@ import com.nothing.music.ui.components.rememberTapFeedback
 import com.nothing.music.ui.theme.LocalNothingColors
 import com.nothing.music.ui.theme.SpaceMonoFont
 
+private sealed interface MainDestination {
+    data object StandBy : MainDestination
+    data class Artist(val name: String) : MainDestination
+    data object Lyrics : MainDestination
+    data object NowPlaying : MainDestination
+    data object Stats : MainDestination
+    data object Settings : MainDestination
+    data object Tabs : MainDestination
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MainScreen(
@@ -113,25 +137,67 @@ fun MainScreen(
         }
     }
 
+    val reducedMotion = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+    val destination: MainDestination = when {
+        showStandBy -> MainDestination.StandBy
+        nowPlayingArtist != null -> MainDestination.Artist(nowPlayingArtist!!)
+        showLyrics -> MainDestination.Lyrics
+        showNowPlaying -> MainDestination.NowPlaying
+        showStats -> MainDestination.Stats
+        showSettings -> MainDestination.Settings
+        else -> MainDestination.Tabs
+    }
+
     SharedTransitionLayout {
         AnimatedContent(
-            targetState = listOf(showStandBy, showLyrics, showNowPlaying, showSettings, showStats, nowPlayingArtist != null),
-            transitionSpec = { (fadeIn(tween(200)) + scaleIn(initialScale = 0.95f, animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))) togetherWith fadeOut(tween(140)) },
+            targetState = destination,
+            contentKey = { dest ->
+                when (dest) {
+                    is MainDestination.Artist -> "artist:${dest.name}"
+                    else -> dest::class.simpleName ?: "tabs"
+                }
+            },
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    when {
+                        targetState is MainDestination.NowPlaying -> {
+                            (slideInVertically(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 3 } +
+                                fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith
+                                fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS))
+                        }
+                        initialState is MainDestination.NowPlaying && targetState is MainDestination.Tabs -> {
+                            fadeIn(NothingMotion.enterTween(NothingMotion.CONTROL_MS)) togetherWith
+                                (slideOutVertically(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)) { it / 3 } +
+                                    fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)))
+                        }
+                        targetState is MainDestination.Settings || targetState is MainDestination.Stats || targetState is MainDestination.Artist -> {
+                            (slideInHorizontally(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 4 } +
+                                fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith
+                                fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS))
+                        }
+                        initialState is MainDestination.Settings || initialState is MainDestination.Stats || initialState is MainDestination.Artist -> {
+                            fadeIn(NothingMotion.enterTween(NothingMotion.CONTROL_MS)) togetherWith
+                                (slideOutHorizontally(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)) { it / 4 } +
+                                    fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)))
+                        }
+                        else -> {
+                            fadeIn(NothingMotion.enterTween(260)) togetherWith fadeOut(NothingMotion.exitTween(180))
+                        }
+                    }
+                }
+            },
             label = "mainOverlay"
-        ) { stateList ->
-            val standByOpen = stateList[0]
-            val lyricsOpen = stateList[1]
-            val nowPlayingOpen = stateList[2]
-            val settingsOpen = stateList[3]
-            val statsOpen = stateList[4]
-            val artistOpen = stateList[5]
-            when {
-                standByOpen -> {
+        ) { dest ->
+            when (dest) {
+                is MainDestination.StandBy -> {
                     StandByScreen(vm = vm, onClose = { showStandBy = false })
                 }
 
-                artistOpen && nowPlayingArtist != null -> {
-                    val aName = nowPlayingArtist!!
+                is MainDestination.Artist -> {
+                    val aName = dest.name
                     val allSongs by vm.allSongs.collectAsState()
                     val artistSongs = remember(aName, allSongs) {
                         allSongs.filter { it.artist.contains(aName, ignoreCase = true) }
@@ -162,11 +228,11 @@ fun MainScreen(
                     }
                 }
 
-                lyricsOpen -> {
+                is MainDestination.Lyrics -> {
                     LyricsScreen(vm = vm, onClose = { showLyrics = false })
                 }
 
-                nowPlayingOpen -> {
+                is MainDestination.NowPlaying -> {
                     NowPlayingScreen(
                         vm = vm,
                         sharedTransitionScope = this@SharedTransitionLayout,
@@ -178,13 +244,13 @@ fun MainScreen(
                     )
                 }
 
-                statsOpen -> {
+                is MainDestination.Stats -> {
                     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         StatsScreen(vm = vm, onBack = { showStats = false })
                     }
                 }
 
-                settingsOpen -> {
+                is MainDestination.Settings -> {
                     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         SettingsScreen(vm = vm, onBack = { showSettings = false })
                     }
@@ -222,6 +288,7 @@ fun MainScreen(
                             ) {
                                 // Persistent Mini Player
                                 playback.currentSong?.let { song ->
+                                    val miniDragX = remember { Animatable(0f) }
                                     NothingHairlineDivider()
                                     Row(
                                         modifier = Modifier
@@ -233,18 +300,27 @@ fun MainScreen(
                                                 }
                                             }
                                             .pointerInput(Unit) {
-                                                var dragX = 0f
                                                 detectHorizontalDragGestures(
-                                                    onDragStart = { dragX = 0f },
                                                     onHorizontalDrag = { change, amount ->
                                                         change.consume()
-                                                        dragX += amount
+                                                        scope.launch {
+                                                            miniDragX.snapTo((miniDragX.value + amount * 0.55f).coerceIn(-120f, 120f))
+                                                        }
                                                     },
                                                     onDragEnd = {
-                                                        if (dragX > 65f) {
+                                                        val dx = miniDragX.value
+                                                        if (dx > 48f) {
                                                             tap(); vm.next()
-                                                        } else if (dragX < -65f) {
+                                                        } else if (dx < -48f) {
                                                             tap(); vm.previous()
+                                                        }
+                                                        scope.launch {
+                                                            miniDragX.animateTo(0f, NothingMotion.SnappyControlSpring)
+                                                        }
+                                                    },
+                                                    onDragCancel = {
+                                                        scope.launch {
+                                                            miniDragX.animateTo(0f, NothingMotion.SnappyControlSpring)
                                                         }
                                                     }
                                                 )
@@ -265,24 +341,52 @@ fun MainScreen(
                                                 .size(42.dp)
                                         )
                                         Spacer(Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                song.title,
-                                                fontFamily = SpaceMonoFont,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                song.artist,
-                                                fontFamily = SpaceMonoFont,
-                                                fontSize = 10.sp,
-                                                color = colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                        AnimatedContent(
+                                            targetState = song,
+                                            contentKey = { it.id },
+                                            transitionSpec = {
+                                                if (reducedMotion) {
+                                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                                } else {
+                                                    (fadeIn(NothingMotion.enterTween(180)) + slideInHorizontally(NothingMotion.enterTween(180)) { it / 6 }) togetherWith
+                                                        fadeOut(NothingMotion.exitTween(120))
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .graphicsLayer { translationX = miniDragX.value },
+                                            label = "miniTrackInfo"
+                                        ) { targetSong ->
+                                            Column {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (playback.isPlaying) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .padding(end = 6.dp)
+                                                                .size(5.dp)
+                                                                .clip(CircleShape)
+                                                                .background(NothingRed)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        targetSong.title,
+                                                        fontFamily = SpaceMonoFont,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 12.sp,
+                                                        color = colors.textPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                Text(
+                                                    targetSong.artist,
+                                                    fontFamily = SpaceMonoFont,
+                                                    fontSize = 10.sp,
+                                                    color = colors.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                         IconButton(onClick = { tap(); vm.togglePlayPause() }) {
                                             Icon(
@@ -314,17 +418,22 @@ fun MainScreen(
                                     )
                                     navItems.forEach { (label, icon, idx) ->
                                         val active = selectedTab == idx
+                                        val itemTint by animateColorAsState(
+                                            targetValue = if (active) colors.textPrimary else colors.textMuted,
+                                            animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.MICRO_MS),
+                                            label = "navTint"
+                                        )
                                         Column(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .clickable { tap(); selectedTab = idx }
+                                                .tactilePress(pressedScale = 0.90f) { tap(); selectedTab = idx }
                                                 .padding(horizontal = 14.dp, vertical = 4.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             Icon(
                                                 imageVector = icon,
                                                 contentDescription = label,
-                                                tint = if (active) colors.textPrimary else colors.textMuted,
+                                                tint = itemTint,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                             Spacer(Modifier.height(2.dp))
@@ -334,7 +443,7 @@ fun MainScreen(
                                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                                 fontSize = 9.sp,
                                                 letterSpacing = 1.sp,
-                                                color = if (active) colors.textPrimary else colors.textMuted
+                                                color = itemTint
                                             )
                                         }
                                     }

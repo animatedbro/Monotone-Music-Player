@@ -379,7 +379,7 @@ fun LibraryScreen(
                             val albumListState = rememberLazyListState()
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 LazyColumn(state = albumListState, contentPadding = PaddingValues(bottom = 160.dp)) {
-                                    itemsIndexed(albums) { _, (album, list) ->
+                                    itemsIndexed(albums, key = { _, (album, _) -> "album_$album" }) { _, (album, list) ->
                                         val pinKey = "ALBUM:$album"
                                         val pinned = pinnedItems.any { it.pinKey == pinKey }
                                         val yr = list.first().year.takeIf { it > 0 }?.let { " · $it" } ?: ""
@@ -421,7 +421,7 @@ fun LibraryScreen(
                             val artistListState = rememberLazyListState()
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 LazyColumn(state = artistListState, contentPadding = PaddingValues(bottom = 160.dp)) {
-                                    itemsIndexed(artists) { _, (artist, list) ->
+                                    itemsIndexed(artists, key = { _, (artist, _) -> "artist_$artist" }) { _, (artist, list) ->
                                         val pinKey = "ARTIST:$artist"
                                         val pinned = pinnedItems.any { it.pinKey == pinKey }
                                         GroupRow(
@@ -452,7 +452,7 @@ fun LibraryScreen(
                         "GENRES" -> {
                             val genres = remember(allSongs) { allSongs.groupBy { it.genre }.entries.sortedBy { it.key.lowercase() } }
                             LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(genres) { _, (genre, list) ->
+                                itemsIndexed(genres, key = { _, (genre, _) -> "genre_$genre" }) { _, (genre, list) ->
                                     GroupRow(
                                         title = genre,
                                         subtitle = "${list.size} TRACKS",
@@ -468,7 +468,7 @@ fun LibraryScreen(
                         "FOLDERS" -> {
                             val folders = remember(allSongs) { allSongs.groupBy { it.folderPath.ifBlank { "Root" } }.entries.sortedBy { it.key.lowercase() } }
                             LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(folders) { _, (folder, list) ->
+                                itemsIndexed(folders, key = { _, (folder, _) -> "folder_$folder" }) { _, (folder, list) ->
                                     val shortName = folder.substringAfterLast("/").ifBlank { folder }
                                     GroupRow(
                                         title = shortName,

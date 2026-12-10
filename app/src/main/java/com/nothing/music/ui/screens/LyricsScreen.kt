@@ -2,9 +2,17 @@ package com.nothing.music.ui.screens
 
 import android.app.Activity
 import android.view.WindowManager
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.ui.theme.rememberReducedMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,7 +71,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -99,6 +106,8 @@ fun LyricsScreen(
     val playback by vm.playbackState.collectAsState()
     val lyricsEntity by vm.currentLyrics.collectAsState()
     val settings by vm.settings.collectAsState()
+    val currentBpm by vm.currentSongBpm.collectAsState()
+    val reducedMotion = rememberReducedMotion()
     val song = playback.currentSong
 
     val syncedLines = remember(lyricsEntity?.syncedLrc) { LrcParser.parse(lyricsEntity?.syncedLrc) }
@@ -138,7 +147,7 @@ fun LyricsScreen(
             .navigationBarsPadding()
     ) {
         if (settings.showCanvasVisuals) {
-            CanvasLoopVisual(isPlaying = playback.isPlaying, modifier = Modifier.fillMaxSize().nestedScroll(userScrollDetector))
+            CanvasLoopVisual(isPlaying = playback.isPlaying, bpm = currentBpm, modifier = Modifier.fillMaxSize().nestedScroll(userScrollDetector))
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -213,20 +222,26 @@ fun LyricsScreen(
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            itemsIndexed(syncedLines) { idx, line ->
+                            itemsIndexed(syncedLines, key = { idx, line -> "${idx}_${line.timeMs}" }) { idx, line ->
+                                val isActive = idx == activeIdx
                                 val dist = abs(idx - activeIdx)
                                 val targetAlpha = when {
-                                    idx == activeIdx -> 1.0f
+                                    isActive -> 1.0f
                                     dist == 1 -> 0.50f
                                     dist == 2 -> 0.28f
                                     else -> 0.14f
                                 }
                                 val animatedAlpha by animateFloatAsState(
                                     targetValue = targetAlpha,
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(260),
                                     label = "lyricAlpha"
                                 )
-                                val sizeSp = if (idx == activeIdx) settings.lyricsFontSizeSp + 4f else settings.lyricsFontSizeSp
+                                val animatedScale by animateFloatAsState(
+                                    targetValue = if (isActive && !reducedMotion) 1.06f else 1.0f,
+                                    animationSpec = if (reducedMotion) tween(0) else NothingMotion.SnappyControlSpring,
+                                    label = "lyricScale"
+                                )
+                                val sizeSp = settings.lyricsFontSizeSp
                                 val roman = remember(line.text, settings.showPronunciation) {
                                     if (settings.showPronunciation) PronunciationHelper.romanize(line.text) else null
                                 }
@@ -234,7 +249,12 @@ fun LyricsScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .alpha(animatedAlpha)
+                                        .graphicsLayer {
+                                            alpha = animatedAlpha
+                                            scaleX = animatedScale
+                                            scaleY = animatedScale
+                                            transformOrigin = TransformOrigin(0f, 0.5f)
+                                        }
                                         .clickable {
                                             vm.seekTo(line.timeMs)
                                             autoScroll = true
@@ -260,11 +280,16 @@ fun LyricsScreen(
                             }
                         }
 
-                        if (!autoScroll) {
+                        AnimatedVisibility(
+                            visible = !autoScroll,
+                            enter = if (reducedMotion) fadeIn(tween(0)) else (slideInVertically(NothingMotion.enterTween(220)) { it } + fadeIn(NothingMotion.enterTween(220))),
+                            exit = if (reducedMotion) fadeOut(tween(0)) else (slideOutVertically(NothingMotion.exitTween(150)) { it } + fadeOut(NothingMotion.exitTween(150))),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 16.dp)
+                        ) {
                             Row(
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 16.dp)
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(Color.White)
                                     .clickable {

@@ -2,16 +2,32 @@ package com.nothing.music.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.ui.theme.NothingRed
+import com.nothing.music.ui.theme.rememberReducedMotion
+import com.nothing.music.ui.theme.tactilePress
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,30 +126,37 @@ fun NowPlayingScreen(
     val allSongs by vm.allSongs.collectAsState()
     val tap = rememberTapFeedback(settings.hapticsEnabled, settings.clickSoundEnabled)
 
+    val currentBpm by vm.currentSongBpm.collectAsState()
+    val reducedMotion = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+
     val song = playback.currentSong
     val (rawPrimary, rawSecondary) = rememberNowPlayingTones(song?.albumId ?: 0L)
     val topTone by animateColorAsState(
         targetValue = if (settings.artDrivenBackdrop) rawPrimary else Color(0xFF141414),
-        animationSpec = tween(700),
+        animationSpec = tween(if (reducedMotion) 0 else 700, easing = NothingMotion.EaseOutExpo),
         label = "topTone"
     )
     val bottomTone by animateColorAsState(
         targetValue = if (settings.artDrivenBackdrop) rawSecondary else Color.Black,
-        animationSpec = tween(700),
+        animationSpec = tween(if (reducedMotion) 0 else 700, easing = NothingMotion.EaseOutExpo),
         label = "bottomTone"
     )
 
-    // Subtle animated cover breathing motion while playing
-    val breathTransition = rememberInfiniteTransition(label = "coverBreath")
-    val coverScale by breathTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (playback.isPlaying) 1.028f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "coverScale"
-    )
+    // Subtle animated cover breathing motion while playing (paused when idle or reduced motion)
+    val coverScale = if (playback.isPlaying && !reducedMotion) {
+        val breathTransition = rememberInfiniteTransition(label = "coverBreath")
+        val s by breathTransition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.026f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(NothingMotion.beatCycleMs(currentBpm, 6f), easing = NothingMotion.EaseInOutSmooth),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "coverScale"
+        )
+        s
+    } else 1.0f
 
     var showQueue by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -161,7 +184,7 @@ fun NowPlayingScreen(
             }
     ) {
         if (settings.showCanvasVisuals) {
-            CanvasLoopVisual(isPlaying = playback.isPlaying, modifier = Modifier.fillMaxSize())
+            CanvasLoopVisual(isPlaying = playback.isPlaying, bpm = currentBpm, modifier = Modifier.fillMaxSize())
         }
 
         Column(
@@ -192,17 +215,32 @@ fun NowPlayingScreen(
                     if (isLossless || settings.spatialAudioEnabled || playback.isAutoMixing) {
                         Spacer(Modifier.height(2.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (playback.isAutoMixing) {
-                                Text(
-                                    "AUTOMIX // BLEND",
-                                    fontFamily = DotMatrixFont,
-                                    fontSize = 9.sp,
-                                    color = Color.Black,
+                            AnimatedVisibility(
+                                visible = playback.isAutoMixing,
+                                enter = if (reducedMotion) fadeIn(tween(0)) else (fadeIn(NothingMotion.enterTween(180)) + scaleIn(initialScale = 0.85f, animationSpec = NothingMotion.enterTween(180))),
+                                exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(NothingMotion.exitTween(120))
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(Color.White)
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(NothingRed)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        "AUTOMIX // BLEND",
+                                        fontFamily = DotMatrixFont,
+                                        fontSize = 9.sp,
+                                        color = Color.Black
+                                    )
+                                }
                             }
                             if (isLossless) {
                                 Text("LOSSLESS", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 8.sp, color = Color.White)
@@ -297,62 +335,109 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.weight(0.65f))
 
-            // Clean Hierarchy: Swipeable Title + Tappable Artist -> ArtistPage + Favorite
-            var titleSwipeX by remember { mutableFloatStateOf(0f) }
+            // Clean Hierarchy: Swipeable Title (with live drag feedback) + Tappable Artist + Pop Favorite
+            val titleDragX = remember { Animatable(0f) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures(
-                            onDragStart = { titleSwipeX = 0f },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
-                                titleSwipeX += dragAmount
+                                scope.launch {
+                                    titleDragX.snapTo((titleDragX.value + dragAmount * 0.6f).coerceIn(-140f, 140f))
+                                }
                             },
                             onDragEnd = {
-                                if (titleSwipeX > 65f) {
+                                val dx = titleDragX.value
+                                if (dx > 52f) {
                                     tap(); vm.next()
-                                } else if (titleSwipeX < -65f) {
+                                } else if (dx < -52f) {
                                     tap(); vm.previous()
                                 }
-                                titleSwipeX = 0f
+                                scope.launch {
+                                    titleDragX.animateTo(0f, NothingMotion.SnappyControlSpring)
+                                }
+                            },
+                            onDragCancel = {
+                                scope.launch {
+                                    titleDragX.animateTo(0f, NothingMotion.SnappyControlSpring)
+                                }
                             }
                         )
                     },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song?.title ?: "NO TRACK SELECTED",
-                        fontFamily = DotMatrixFont,
-                        fontSize = 24.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = song?.artist ?: "—",
-                        fontFamily = SpaceMonoFont,
-                        fontSize = 13.sp,
-                        color = Color(0xFFBDBDBD),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable {
-                            if (song != null && song.artist.isNotBlank()) {
-                                tap()
-                                onOpenArtist(song.artist)
-                            }
+                AnimatedContent(
+                    targetState = song,
+                    contentKey = { it?.id ?: -1L },
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        } else {
+                            (fadeIn(NothingMotion.enterTween(220)) + slideInHorizontally(NothingMotion.enterTween(220)) { it / 6 }) togetherWith
+                                fadeOut(NothingMotion.exitTween(140))
                         }
-                    )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer { translationX = titleDragX.value },
+                    label = "nowPlayingTrackInfo"
+                ) { targetSong ->
+                    Column {
+                        Text(
+                            text = targetSong?.title ?: "NO TRACK SELECTED",
+                            fontFamily = DotMatrixFont,
+                            fontSize = 24.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = targetSong?.artist ?: "—",
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 13.sp,
+                            color = Color(0xFFBDBDBD),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                if (targetSong != null && targetSong.artist.isNotBlank()) {
+                                    tap()
+                                    onOpenArtist(targetSong.artist)
+                                }
+                            }
+                        )
+                    }
                 }
                 if (song != null) {
-                    IconButton(onClick = { tap(); vm.toggleFavorite(song) }) {
+                    val favScale = remember { Animatable(1f) }
+                    LaunchedEffect(song.isFavorite) {
+                        if (song.isFavorite && !reducedMotion) {
+                            favScale.snapTo(1.26f)
+                            favScale.animateTo(1f, NothingMotion.PopHeartSpring)
+                        }
+                    }
+                    val favTint by animateColorAsState(
+                        targetValue = if (song.isFavorite) NothingRed else Color.White,
+                        animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.MICRO_MS),
+                        label = "favTint"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .tactilePress(pressedScale = 0.88f) { tap(); vm.toggleFavorite(song) }
+                            .graphicsLayer {
+                                scaleX = favScale.value
+                                scaleY = favScale.value
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Favorite",
-                            tint = Color.White
+                            tint = favTint
                         )
                     }
                 }
@@ -361,24 +446,18 @@ fun NowPlayingScreen(
             Spacer(Modifier.height(16.dp))
 
             DottedSeekBar(
-                positionMs = playback.positionMs,
                 durationMs = playback.durationMs,
                 isPlaying = playback.isPlaying,
                 hapticsEnabled = settings.hapticsEnabled,
+                bpm = currentBpm,
+                positionProvider = { playback.positionMs },
                 onSeek = { vm.seekTo(it) }
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatDuration(playback.positionMs), fontFamily = DotMatrixFont, fontSize = 12.sp, color = Color(0xFF9E9E9E))
-                if (playback.sleepTimerRemainingSec != null) {
-                    Text(
-                        text = "SLEEP ${playback.sleepTimerRemainingSec!! / 60}:${"%02d".format(playback.sleepTimerRemainingSec!! % 60)}",
-                        fontFamily = SpaceMonoFont,
-                        fontSize = 10.sp,
-                        color = Color.White
-                    )
-                }
-                Text(formatDuration(playback.durationMs), fontFamily = DotMatrixFont, fontSize = 12.sp, color = Color(0xFF9E9E9E))
-            }
+            PlaybackTimeRow(
+                positionProvider = { playback.positionMs },
+                durationMs = playback.durationMs,
+                sleepTimerRemainingSec = playback.sleepTimerRemainingSec
+            )
 
             Spacer(Modifier.height(20.dp))
 
@@ -388,8 +467,18 @@ fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { tap(); vm.toggleNormalShuffle() }) {
-                    Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (playback.normalShuffle) Color.White else Color(0xFF666666))
+                val shuffleTint by animateColorAsState(
+                    targetValue = if (playback.normalShuffle) Color.White else Color(0xFF666666),
+                    animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.MICRO_MS),
+                    label = "shuffleTint"
+                )
+                val repeatTint by animateColorAsState(
+                    targetValue = if (playback.repeatState == RepeatState.OFF) Color(0xFF666666) else Color.White,
+                    animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.MICRO_MS),
+                    label = "repeatTint"
+                )
+                Box(modifier = Modifier.size(44.dp).tactilePress(pressedScale = 0.88f) { tap(); vm.toggleNormalShuffle() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = shuffleTint)
                 }
                 Box(modifier = Modifier.size(50.dp).springBounceClickable { tap(); vm.previous() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
@@ -398,11 +487,11 @@ fun NowPlayingScreen(
                 Box(modifier = Modifier.size(50.dp).springBounceClickable { tap(); vm.next() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(34.dp))
                 }
-                IconButton(onClick = { tap(); vm.cycleRepeatMode() }) {
+                Box(modifier = Modifier.size(44.dp).tactilePress(pressedScale = 0.88f) { tap(); vm.cycleRepeatMode() }, contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (playback.repeatState == RepeatState.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
                         contentDescription = "Repeat",
-                        tint = if (playback.repeatState == RepeatState.OFF) Color(0xFF666666) else Color.White
+                        tint = repeatTint
                     )
                 }
             }
@@ -557,5 +646,25 @@ fun NowPlayingScreen(
 
     if (showTagEditor && song != null) {
         TagEditorDialog(songs = listOf(song), vm = vm, onDismiss = { showTagEditor = false })
+    }
+}
+
+@Composable
+private fun PlaybackTimeRow(
+    positionProvider: () -> Long,
+    durationMs: Long,
+    sleepTimerRemainingSec: Int?
+) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatDuration(positionProvider()), fontFamily = DotMatrixFont, fontSize = 12.sp, color = Color(0xFF9E9E9E))
+        if (sleepTimerRemainingSec != null) {
+            Text(
+                text = "SLEEP ${sleepTimerRemainingSec / 60}:${"%02d".format(sleepTimerRemainingSec % 60)}",
+                fontFamily = SpaceMonoFont,
+                fontSize = 10.sp,
+                color = Color.White
+            )
+        }
+        Text(formatDuration(durationMs), fontFamily = DotMatrixFont, fontSize = 12.sp, color = Color(0xFF9E9E9E))
     }
 }

@@ -2,7 +2,15 @@ package com.nothing.music.ui.screens
 
 import android.app.Activity
 import android.view.WindowManager
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.ui.theme.rememberReducedMotion
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +76,12 @@ fun StandByScreen(
 
     var timeStr by remember { mutableStateOf(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))) }
     var shiftDp by remember { mutableIntStateOf(0) }
+    val reducedMotion = rememberReducedMotion()
+    val animatedOffset by animateIntOffsetAsState(
+        targetValue = IntOffset(shiftDp, shiftDp),
+        animationSpec = tween(if (reducedMotion) 0 else 1200, easing = NothingMotion.EaseInOutSmooth),
+        label = "standbyBurnIn"
+    )
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -93,7 +107,7 @@ fun StandByScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .offset { IntOffset(shiftDp, shiftDp) },
+                .offset { animatedOffset },
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -112,22 +126,34 @@ fun StandByScreen(
                 modifier = Modifier.size(180.dp)
             )
             Spacer(Modifier.height(20.dp))
-            Text(
-                text = song?.title ?: "MONOTONE",
-                fontFamily = DotMatrixFont,
-                fontSize = 20.sp,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = song?.artist ?: "STANDBY MODE",
-                fontFamily = SpaceMonoFont,
-                fontSize = 12.sp,
-                color = Color(0xFF888888),
-                maxLines = 1
-            )
+            AnimatedContent(
+                targetState = song,
+                contentKey = { it?.id ?: -1L },
+                transitionSpec = {
+                    fadeIn(tween(if (reducedMotion) 0 else 320, easing = NothingMotion.EaseOutExpo)) togetherWith
+                        fadeOut(tween(if (reducedMotion) 0 else 200))
+                },
+                label = "standbyTrack"
+            ) { targetSong ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = targetSong?.title ?: "MONOTONE",
+                        fontFamily = DotMatrixFont,
+                        fontSize = 20.sp,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = targetSong?.artist ?: "STANDBY MODE",
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 12.sp,
+                        color = Color(0xFF888888),
+                        maxLines = 1
+                    )
+                }
+            }
             Spacer(Modifier.height(28.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
