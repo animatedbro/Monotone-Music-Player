@@ -18,7 +18,7 @@
     <string name="widget_quick_controls_label">Quick Controls (4x1)</string>
     <string name="widget_quick_controls_desc">Slim monochrome pill with track title, controls, and dotted progress.</string>
     <string name="widget_listening_time_label">Listening Time (2x2)</string>
-    <string name="widget_listening_time_desc">Today's real minutes listened and 7-day dot bar chart.</string>
+    <string name="widget_listening_time_desc">Today\'s real minutes listened and 7-day dot bar chart.</string>
     <string name="widget_wrapped_countdown_label">Wrapped Countdown (2x2)</string>
     <string name="widget_wrapped_countdown_desc">Days remaining until December 2 unlock.</string>
 </resources>
