@@ -14,7 +14,7 @@ import android.os.VibratorManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
+import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -182,47 +182,7 @@ class PlaybackService : MediaSessionService() {
         player = exo
         attachAudioEffects(exo.audioSessionId, app)
 
-        val sessionPlayer = object : ForwardingPlayer(exo) {
-            override fun getCurrentMediaItem(): MediaItem? {
-                return if (midpointCrossed && mixDeckActive) {
-                    deckB.currentMediaItem ?: super.getCurrentMediaItem()
-                } else {
-                    super.getCurrentMediaItem()
-                }
-            }
 
-            override fun getMediaMetadata(): MediaMetadata {
-                return if (midpointCrossed && mixDeckActive) {
-                    deckB.mediaMetadata
-                } else {
-                    super.getMediaMetadata()
-                }
-            }
-
-            override fun getCurrentMediaItemIndex(): Int {
-                return if (midpointCrossed && mixDeckActive && mixDeckTargetIndex != C.INDEX_UNSET) {
-                    mixDeckTargetIndex
-                } else {
-                    super.getCurrentMediaItemIndex()
-                }
-            }
-
-            override fun getCurrentPosition(): Long {
-                return if (midpointCrossed && mixDeckActive) {
-                    deckB.currentPosition.coerceAtLeast(0L)
-                } else {
-                    super.getCurrentPosition()
-                }
-            }
-
-            override fun getDuration(): Long {
-                return if (midpointCrossed && mixDeckActive && deckB.duration > 0L) {
-                    deckB.duration
-                } else {
-                    super.getDuration()
-                }
-            }
-        }
 
         val sessionActivityPendingIntent = PendingIntent.getActivity(
             this,
@@ -231,9 +191,25 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        mediaSession = MediaSession.Builder(this, sessionPlayer)
+        mediaSession = MediaSession.Builder(this, exo)
             .setSessionActivity(sessionActivityPendingIntent)
             .setCallback(object : MediaSession.Callback {
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo
+                ): MediaSession.ConnectionResult {
+                    val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(SessionCommand(CMD_APPLY_EQ, Bundle.EMPTY))
+                        .add(SessionCommand(CMD_GET_AUDIO_SESSION, Bundle.EMPTY))
+                        .add(SessionCommand(CMD_SET_ALBUM_MODE, Bundle.EMPTY))
+                        .add(SessionCommand(CMD_REFRESH_AUDIO_FX, Bundle.EMPTY))
+                        .add(SessionCommand(CMD_GET_AUTOMIX_STATE, Bundle.EMPTY))
+                        .build()
+                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(sessionCommands)
+                        .build()
+                }
+
                 override fun onCustomCommand(
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -290,6 +266,7 @@ class PlaybackService : MediaSessionService() {
             var lastSave = 0L
             while (isActive) {
                 delay(80L)
+                try {
                 val settings = app.container.preferences.getSettingsOnce()
                 val effectiveMode = when {
                     settings.transitionMode == TransitionMode.AUTOMIX && (!settings.autoMixEnabled || isAlbumPlayback) -> TransitionMode.STANDARD
@@ -439,6 +416,10 @@ class PlaybackService : MediaSessionService() {
                 if (exo.isPlaying && now - lastSave > 5000L) {
                     lastSave = now
                     saveResumeSnapshot(exo, app)
+                }
+                } catch (t: Throwable) {
+                    Log.e("PlaybackService", "AutoMix monitor error", t)
+                    runCatching { cancelActiveBlend(exo, app) }
                 }
             }
         }
