@@ -280,7 +280,7 @@ fun LyricsScreen(
                             }
                         }
 
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = !autoScroll,
                             enter = if (reducedMotion) fadeIn(tween(0)) else (slideInVertically(NothingMotion.enterTween(220)) { it } + fadeIn(NothingMotion.enterTween(220))),
                             exit = if (reducedMotion) fadeOut(tween(0)) else (slideOutVertically(NothingMotion.exitTween(150)) { it } + fadeOut(NothingMotion.exitTween(150))),
