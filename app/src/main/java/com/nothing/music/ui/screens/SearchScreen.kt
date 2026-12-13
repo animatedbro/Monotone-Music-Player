@@ -129,7 +129,15 @@ fun SearchScreen(vm: MainViewModel) {
                 val pinKey = "ARTIST:$artistName"
                 val isPinned = pinnedItems.any { it.pinKey == pinKey }
                 var artistImg by remember(artistName) { mutableStateOf<String?>(null) }
-                LaunchedEffect(artistName) { artistImg = vm.loadArtistImage(artistName) }
+                var albumArtMap by remember(artistName) { mutableStateOf<Map<String, String>>(emptyMap()) }
+                LaunchedEffect(artistName) {
+                    artistImg = vm.loadArtistImage(artistName)
+                    val resolved = mutableMapOf<String, String>()
+                    artistSongs.map { it.album }.distinct().forEach { alb ->
+                        vm.loadAlbumImage(artistName, alb)?.let { resolved[alb] = it }
+                    }
+                    albumArtMap = resolved
+                }
                 ArtistPageScreen(
                     artistName = artistName,
                     songs = artistSongs,
@@ -137,7 +145,9 @@ fun SearchScreen(vm: MainViewModel) {
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
                     isPinned = isPinned,
+                    dynamicColor = settings.dynamicColor,
                     artistImagePath = artistImg,
+                    albumArtOverrides = albumArtMap,
                     onBack = { openArtistName = null },
                     onTogglePin = {
                         if (isPinned) vm.unpinItem(pinKey)
@@ -151,7 +161,8 @@ fun SearchScreen(vm: MainViewModel) {
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it }
+                    onEditTags = { tagTarget = it },
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
                 )
             }
 
@@ -172,7 +183,8 @@ fun SearchScreen(vm: MainViewModel) {
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it }
+                    onEditTags = { tagTarget = it },
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
                 )
             }
 

@@ -14,6 +14,7 @@ import com.nothing.music.data.db.PlaylistSongCrossRef
 import com.nothing.music.data.db.PlaylistWithCount
 import com.nothing.music.data.db.SearchHistoryEntity
 import com.nothing.music.data.db.SongEntity
+import com.nothing.music.data.update.UpdateState
 import com.nothing.music.data.lyrics.LrcLibResponse
 import com.nothing.music.data.prefs.AppSettings
 import com.nothing.music.data.prefs.SortField
@@ -228,6 +229,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun loadArtistImage(artistName: String): String? =
         c.artworkRepository.getArtistImagePath(artistName, allowNetwork = settings.value.autoFetchArtistArt)
+
+    suspend fun loadAlbumImage(artistName: String, albumName: String): String? =
+        c.artworkRepository.getAlbumImagePath(artistName, albumName, allowNetwork = settings.value.autoFetchArtistArt)
+
+    suspend fun loadSongImage(artistName: String, title: String): String? =
+        c.artworkRepository.getSongImagePath(artistName, title, allowNetwork = settings.value.autoFetchArtistArt)
+
+    val updateState: StateFlow<UpdateState> = c.appUpdateManager.state
+
+    fun checkForUpdates() = viewModelScope.launch {
+        c.appUpdateManager.checkForUpdates()
+    }
+
+    fun downloadAndInstallUpdate(url: String) = viewModelScope.launch {
+        c.appUpdateManager.downloadAndInstall(url)
+    }
+
+    fun installDownloadedUpdate(file: java.io.File) {
+        c.appUpdateManager.launchInstaller(file)
+    }
 
     fun startStation(seed: SongEntity) {
         c.playerController.startStation(seed, allSongs.value)

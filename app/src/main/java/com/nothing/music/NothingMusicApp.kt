@@ -10,6 +10,7 @@ import com.nothing.music.data.lyrics.LyricsRepository
 import com.nothing.music.data.prefs.UserPreferences
 import com.nothing.music.data.scanner.MediaScanner
 import com.nothing.music.data.tags.TagEditor
+import com.nothing.music.data.update.AppUpdateManager
 import com.nothing.music.domain.DailyMixGenerator
 import com.nothing.music.playback.PlayerController
 import com.nothing.music.worker.DailyMixWorker
@@ -26,6 +27,7 @@ class AppContainer(app: Application) {
     val backupManager = BackupManager(app, database, preferences)
     val dailyMixGenerator = DailyMixGenerator(database.songDao(), database.dailyMixDao(), database.listeningEventDao())
     val playerController = PlayerController(app, database.songDao(), preferences)
+    val appUpdateManager = AppUpdateManager(app)
 }
 
 class NothingMusicApp : Application() {

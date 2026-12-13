@@ -20,12 +20,46 @@ data class DeezerArtistItem(
     val picture_xl: String? = null
 )
 
+data class DeezerAlbumSearchResponse(
+    val data: List<DeezerAlbumItem> = emptyList()
+)
+
+data class DeezerAlbumItem(
+    val id: Long = 0L,
+    val title: String = "",
+    val cover_medium: String? = null,
+    val cover_big: String? = null,
+    val cover_xl: String? = null
+)
+
+data class DeezerTrackSearchResponse(
+    val data: List<DeezerTrackItem> = emptyList()
+)
+
+data class DeezerTrackItem(
+    val id: Long = 0L,
+    val title: String = "",
+    val album: DeezerAlbumItem? = null
+)
+
 interface DeezerApi {
     @GET("search/artist")
     suspend fun searchArtist(
         @Query("q") query: String,
         @Query("limit") limit: Int = 1
     ): Response<DeezerArtistSearchResponse>
+
+    @GET("search/album")
+    suspend fun searchAlbum(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 1
+    ): Response<DeezerAlbumSearchResponse>
+
+    @GET("search/track")
+    suspend fun searchTrack(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 1
+    ): Response<DeezerTrackSearchResponse>
 
     companion object {
         fun create(): DeezerApi {

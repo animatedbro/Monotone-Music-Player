@@ -203,7 +203,15 @@ fun MainScreen(
                         allSongs.filter { it.artist.contains(aName, ignoreCase = true) }
                     }
                     var artImg by remember(aName) { mutableStateOf<String?>(null) }
-                    LaunchedEffect(aName) { artImg = vm.loadArtistImage(aName) }
+                    var albumArtMap by remember(aName) { mutableStateOf<Map<String, String>>(emptyMap()) }
+                    LaunchedEffect(aName) {
+                        artImg = vm.loadArtistImage(aName)
+                        val resolved = mutableMapOf<String, String>()
+                        artistSongs.map { it.album }.distinct().forEach { alb ->
+                            vm.loadAlbumImage(aName, alb)?.let { resolved[alb] = it }
+                        }
+                        albumArtMap = resolved
+                    }
                     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         ArtistPageScreen(
                             artistName = aName,
@@ -212,7 +220,9 @@ fun MainScreen(
                             isPlaying = playback.isPlaying,
                             grayscale = settings.grayscaleArtwork,
                             isPinned = false,
+                            dynamicColor = settings.dynamicColor,
                             artistImagePath = artImg,
+                            albumArtOverrides = albumArtMap,
                             onBack = { nowPlayingArtist = null },
                             onTogglePin = { vm.pinItem("ARTIST:$aName", "ARTIST", 0L, aName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L) },
                             onPlayAll = { vm.playSongs(artistSongs, 0) },
@@ -223,7 +233,8 @@ fun MainScreen(
                             onAddToQueue = { vm.addToQueue(it) },
                             onToggleFavorite = { vm.toggleFavorite(it) },
                             onAddToPlaylist = {},
-                            onEditTags = {}
+                            onEditTags = {},
+                            onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
                         )
                     }
                 }

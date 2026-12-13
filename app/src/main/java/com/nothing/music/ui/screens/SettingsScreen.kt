@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -45,11 +46,14 @@ import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
 import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
+import com.nothing.music.BuildConfig
+import com.nothing.music.data.update.UpdateState
 import com.nothing.music.ui.MainViewModel
 import com.nothing.music.widget.WidgetStateStore
 import com.nothing.music.widget.WidgetThemeOption
 import com.nothing.music.widget.WidgetUpdater
 import com.nothing.music.ui.components.DotGridBackground
+import com.nothing.music.ui.components.NothingOutlinedCard
 import com.nothing.music.ui.components.NothingHairlineDivider
 import com.nothing.music.ui.components.NothingSegmentedControl
 import com.nothing.music.ui.theme.DotMatrixFont
@@ -359,6 +363,73 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { showResetConfirm = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("RESET LISTENING STATS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textSecondary)
+                    }
+                }
+
+                item {
+                    NothingHairlineDivider()
+                    Spacer(Modifier.height(10.dp))
+                    SectionHeader("IN-APP UPDATES")
+                    Spacer(Modifier.height(6.dp))
+                    val updateState by vm.updateState.collectAsState()
+                    Text(
+                        "INSTALLED: v${BuildConfig.VERSION_NAME} (BUILD ${BuildConfig.VERSION_CODE}) · PERSISTENT SIGNING KEY",
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 10.sp,
+                        color = colors.textSecondary
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    when (val u = updateState) {
+                        is UpdateState.Idle -> {
+                            OutlinedButton(onClick = { vm.checkForUpdates() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("CHECK FOR UPDATES", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                            }
+                        }
+                        is UpdateState.Checking -> {
+                            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                                Text("CHECKING GITHUB RELEASES...", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textSecondary)
+                            }
+                        }
+                        is UpdateState.UpToDate -> {
+                            OutlinedButton(onClick = { vm.checkForUpdates() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("UP TO DATE (${u.currentVersion}) · CHECK AGAIN", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                            }
+                        }
+                        is UpdateState.Available -> {
+                            NothingOutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("UPDATE AVAILABLE: ${u.version}", fontFamily = DotMatrixFont, fontSize = 15.sp, color = colors.textPrimary)
+                                    if (u.notes.isNotBlank()) {
+                                        Text(u.notes, fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary, maxLines = 4)
+                                    }
+                                    OutlinedButton(onClick = { vm.downloadAndInstallUpdate(u.downloadUrl) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("DOWNLOAD & INSTALL (${(u.assetSizeBytes / 1048576L).coerceAtLeast(1)} MB)", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                                    }
+                                }
+                            }
+                        }
+                        is UpdateState.Downloading -> {
+                            Text("DOWNLOADING APK: ${u.progressPct}%", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textPrimary)
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { u.progressPct / 100f },
+                                modifier = Modifier.fillMaxWidth().height(4.dp),
+                                color = colors.textPrimary,
+                                trackColor = colors.divider
+                            )
+                        }
+                        is UpdateState.ReadyToInstall -> {
+                            OutlinedButton(onClick = { vm.installDownloadedUpdate(u.apkFile) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("TAP TO INSTALL UPDATE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                            }
+                        }
+                        is UpdateState.Error -> {
+                            Text(u.message.uppercase(), fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(onClick = { vm.checkForUpdates() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("RETRY UPDATE CHECK", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
+                            }
+                        }
                     }
                 }
 

@@ -503,6 +503,7 @@ fun DottedLoadingIndicator(modifier: Modifier = Modifier) {
 fun MonochromeArtwork(
     albumId: Long,
     customUri: String? = null,
+    fallbackUri: String? = null,
     grayscale: Boolean = true,
     seed: Int = albumId.toInt(),
     thumbnailSizePx: Int = 0,
@@ -511,10 +512,12 @@ fun MonochromeArtwork(
 ) {
     val colors = LocalNothingColors.current
     val context = LocalContext.current
-    val artUri = remember(customUri, albumId) {
+    var primaryFailed by remember(customUri, albumId) { mutableStateOf(false) }
+    val artUri = remember(customUri, fallbackUri, albumId, primaryFailed) {
         when {
             !customUri.isNullOrBlank() -> Uri.parse(customUri)
-            albumId > 0L -> Uri.parse("content://media/external/audio/albumart/$albumId")
+            albumId > 0L && !primaryFailed -> Uri.parse("content://media/external/audio/albumart/$albumId")
+            !fallbackUri.isNullOrBlank() -> Uri.parse(fallbackUri)
             else -> null
         }
     }
@@ -556,7 +559,7 @@ fun MonochromeArtwork(
                 contentScale = ContentScale.Crop,
                 colorFilter = colorFilter,
                 onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false },
+                onError = { imageLoaded = false; primaryFailed = true },
                 modifier = Modifier.fillMaxSize()
             )
         }

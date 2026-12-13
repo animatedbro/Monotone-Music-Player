@@ -124,7 +124,15 @@ fun LibraryScreen(
                 val pinKey = "ARTIST:$artistName"
                 val isPinned = pinnedItems.any { it.pinKey == pinKey }
                 var artistImg by remember(artistName) { mutableStateOf<String?>(null) }
-                LaunchedEffect(artistName) { artistImg = vm.loadArtistImage(artistName) }
+                var albumArtMap by remember(artistName) { mutableStateOf<Map<String, String>>(emptyMap()) }
+                LaunchedEffect(artistName) {
+                    artistImg = vm.loadArtistImage(artistName)
+                    val resolved = mutableMapOf<String, String>()
+                    artistSongs.map { it.album }.distinct().forEach { alb ->
+                        vm.loadAlbumImage(artistName, alb)?.let { resolved[alb] = it }
+                    }
+                    albumArtMap = resolved
+                }
                 ArtistPageScreen(
                     artistName = artistName,
                     songs = artistSongs,
@@ -132,7 +140,9 @@ fun LibraryScreen(
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
                     isPinned = isPinned,
+                    dynamicColor = settings.dynamicColor,
                     artistImagePath = artistImg,
+                    albumArtOverrides = albumArtMap,
                     onBack = { openArtistName = null },
                     onTogglePin = {
                         if (isPinned) vm.unpinItem(pinKey)
@@ -146,7 +156,8 @@ fun LibraryScreen(
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) }
+                    onEditTags = { tagEditSongs = listOf(it) },
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
                 )
             }
 
@@ -167,7 +178,8 @@ fun LibraryScreen(
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) }
+                    onEditTags = { tagEditSongs = listOf(it) },
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
                 )
             }
 
