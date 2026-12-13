@@ -178,8 +178,7 @@ fun LibraryScreen(
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) },
-                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
+                    onEditTags = { tagEditSongs = listOf(it) }
                 )
             }
 

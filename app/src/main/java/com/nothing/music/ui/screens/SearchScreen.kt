@@ -183,8 +183,7 @@ fun SearchScreen(vm: MainViewModel) {
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it },
-                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
+                    onEditTags = { tagTarget = it }
                 )
             }
 
