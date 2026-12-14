@@ -470,6 +470,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Settings
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
+    fun setAppIcon(style: AppIconStyle) = viewModelScope.launch {
+        c.preferences.setAppIcon(style)
+        AppIconManager.applyIcon(getApplication(), style)
+        showMessage("APP ICON SET TO ${style.name}")
+    }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }
     fun setHapticMode(m: HapticMode) = viewModelScope.launch { c.preferences.setHapticMode(m) }
