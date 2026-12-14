@@ -189,6 +189,7 @@ class UserPreferences(private val context: Context) {
     }
 
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[Keys.THEME_MODE] = mode.name } }
+    suspend fun setAppIcon(style: AppIconStyle) { context.dataStore.edit { it[Keys.APP_ICON] = style.name } }
     suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
     suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }
     suspend fun setAutoFetchArtistArt(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_FETCH_ARTIST_ART] = v } }
