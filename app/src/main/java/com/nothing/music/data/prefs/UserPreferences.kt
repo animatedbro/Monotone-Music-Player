@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
+enum class AppIconStyle { DEFAULT, LUMIV }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class AutoMixLength { SHORT, AUTO, LONG }
@@ -27,6 +28,7 @@ enum class HapticIntensity { LIGHT, MEDIUM, STRONG }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appIcon: AppIconStyle = AppIconStyle.DEFAULT,
     val dynamicColor: Boolean = false,
     val grayscaleArtwork: Boolean = true,
     val autoFetchArtistArt: Boolean = true,
@@ -73,6 +75,7 @@ class UserPreferences(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_ICON = stringPreferencesKey("app_icon")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
         val AUTO_FETCH_ARTIST_ART = booleanPreferencesKey("auto_fetch_artist_art")
@@ -120,12 +123,14 @@ class UserPreferences(private val context: Context) {
         val pinAct = prefs[Keys.PIN_ACTION]?.let { runCatching { PinAction.valueOf(it) }.getOrNull() } ?: PinAction.OPEN
         val hMode = prefs[Keys.HAPTIC_MODE]?.let { runCatching { HapticMode.valueOf(it) }.getOrNull() } ?: HapticMode.FULL_MIX
         val hInt = prefs[Keys.HAPTIC_INTENSITY]?.let { runCatching { HapticIntensity.valueOf(it) }.getOrNull() } ?: HapticIntensity.MEDIUM
+        val iconStyle = prefs[Keys.APP_ICON]?.let { runCatching { AppIconStyle.valueOf(it) }.getOrNull() } ?: AppIconStyle.DEFAULT
         val tabs = prefs[Keys.LIBRARY_TABS]?.split(",")?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
             ?: listOf("SONGS", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS")
         val eqBands = prefs[Keys.EQ_BANDS]?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 5 }
             ?: listOf(0, 0, 0, 0, 0)
         AppSettings(
             themeMode = theme,
+            appIcon = iconStyle,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
             autoFetchArtistArt = prefs[Keys.AUTO_FETCH_ARTIST_ART] ?: true,

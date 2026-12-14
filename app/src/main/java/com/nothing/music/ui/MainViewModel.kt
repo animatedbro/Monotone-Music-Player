@@ -22,7 +22,9 @@ import com.nothing.music.data.prefs.HapticIntensity
 import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
+import com.nothing.music.data.prefs.AppIconStyle
 import com.nothing.music.data.prefs.AutoMixLength
+import com.nothing.music.ui.theme.AppIconManager
 import com.nothing.music.data.prefs.TransitionMode
 import com.nothing.music.data.tags.TagEditRequest
 import com.nothing.music.data.tags.TagEditResult
