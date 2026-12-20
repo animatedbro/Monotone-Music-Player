@@ -1,16 +1,29 @@
 package com.nothing.music.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +59,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +67,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,13 +77,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.ListeningEventEntity
 import com.nothing.music.data.db.SongEntity
-import com.nothing.music.domain.ShareCardRenderer
 import com.nothing.music.domain.MonthlyStatsSummary
+import com.nothing.music.domain.ShareCardRenderer
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.theme.DotMatrixFont
-import com.nothing.music.ui.theme.NothingMotion
 import com.nothing.music.ui.theme.SpaceMonoFont
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
@@ -284,6 +300,7 @@ fun MonotoneRecapScreen(
     val slideCount = 10
     var currentSlide by remember { mutableIntStateOf(0) }
     var isPaused by remember { mutableStateOf(false) }
+    var isHolding by remember { mutableStateOf(false) }
     var slideProgress by remember { mutableFloatStateOf(0f) }
 
     val bgPalette = remember {
@@ -301,68 +318,93 @@ fun MonotoneRecapScreen(
         )
     }
     val isDarkSlide = currentSlide in setOf(1, 2, 3, 7, 8)
-    val fgColor = if (isDarkSlide) Color.White else Color(0xFF0E1628)
+    val animatedBg by animateColorAsState(
+        targetValue = bgPalette[currentSlide],
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "recapBg"
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (isDarkSlide) Color.White else Color(0xFF0E1628),
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "recapFg"
+    )
     val subColor = fgColor.copy(alpha = 0.72f)
-    val cardBg = if (isDarkSlide) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.45f)
+    val cardBg = if (isDarkSlide) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.48f)
+    val effectivelyPaused = isPaused || isHolding
 
-    // Auto-advance timer (6 seconds per slide)
-    LaunchedEffect(currentSlide, isPaused) {
+    // Smooth frame-synced auto-advance timer (6 seconds per slide)
+    LaunchedEffect(currentSlide, effectivelyPaused) {
         if (currentSlide == slideCount - 1) {
             slideProgress = 1f
             return@LaunchedEffect
         }
-        val steps = 60
-        val startStep = (slideProgress * steps).toInt().coerceIn(0, steps)
-        for (i in startStep..steps) {
-            if (isPaused) return@LaunchedEffect
-            slideProgress = i / steps.toFloat()
-            delay(100L)
+        if (effectivelyPaused) return@LaunchedEffect
+        val durationMs = 6000L
+        var lastNanos = withFrameNanos { it }
+        while (slideProgress < 1f) {
+            val now = withFrameNanos { it }
+            val deltaMs = (now - lastNanos) / 1_000_000f
+            lastNanos = now
+            slideProgress = (slideProgress + deltaMs / durationMs).coerceIn(0f, 1f)
         }
         slideProgress = 0f
         currentSlide = (currentSlide + 1).coerceAtMost(slideCount - 1)
     }
 
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgPalette[currentSlide])
+            .background(animatedBg)
             .statusBarsPadding()
             .navigationBarsPadding()
-    ) {
-        // Tap zones (left 30% = prev, right 70% = next)
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(0.32f)
-                    .fillMaxHeight()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        if (currentSlide > 0) {
+            .pointerInput(currentSlide) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragAccum = 0f },
+                    onDragEnd = {
+                        if (dragAccum < -90f && currentSlide < slideCount - 1) {
+                            currentSlide += 1
+                            slideProgress = 0f
+                        } else if (dragAccum > 90f && currentSlide > 0) {
                             currentSlide -= 1
                             slideProgress = 0f
                         }
+                        dragAccum = 0f
+                    },
+                    onDragCancel = { dragAccum = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        dragAccum += dragAmount
                     }
-            )
-            Box(
-                modifier = Modifier
-                    .weight(0.68f)
-                    .fillMaxHeight()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        if (currentSlide < slideCount - 1) {
-                            currentSlide += 1
-                            slideProgress = 0f
+                )
+            }
+            .pointerInput(currentSlide) {
+                detectTapGestures(
+                    onPress = {
+                        isHolding = true
+                        tryAwaitRelease()
+                        isHolding = false
+                    },
+                    onTap = { offset ->
+                        if (offset.x < size.width * 0.32f) {
+                            if (currentSlide > 0) {
+                                currentSlide -= 1
+                                slideProgress = 0f
+                            } else {
+                                slideProgress = 0f
+                            }
+                        } else {
+                            if (currentSlide < slideCount - 1) {
+                                currentSlide += 1
+                                slideProgress = 0f
+                            }
                         }
                     }
-            )
-        }
-
+                )
+            }
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Story Progress Bars
+            // Smooth continuous Story Progress Bars
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -411,10 +453,21 @@ fun MonotoneRecapScreen(
                 }
             }
 
+            // Directional slide + scale + fade transition
             AnimatedContent(
                 targetState = currentSlide,
                 transitionSpec = {
-                    fadeIn(NothingMotion.enterTween(220)) togetherWith fadeOut(NothingMotion.exitTween(140))
+                    val forward = targetState >= initialState
+                    val slideIn = slideInHorizontally(
+                        animationSpec = tween(360, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> if (forward) (fullWidth * 0.16f).toInt() else -(fullWidth * 0.16f).toInt() }
+                    )
+                    val slideOut = slideOutHorizontally(
+                        animationSpec = tween(260, easing = FastOutSlowInEasing),
+                        targetOffsetX = { fullWidth -> if (forward) -(fullWidth * 0.12f).toInt() else (fullWidth * 0.12f).toInt() }
+                    )
+                    (slideIn + fadeIn(tween(300)) + scaleIn(initialScale = 0.96f, animationSpec = tween(360, easing = FastOutSlowInEasing))) togetherWith
+                        (slideOut + fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(240)))
                 },
                 label = "recapSlide",
                 modifier = Modifier.weight(1f).fillMaxWidth()
@@ -458,16 +511,83 @@ fun MonotoneRecapScreen(
 }
 
 @Composable
+private fun StaggeredEnter(
+    delayMs: Int,
+    offsetYPx: Float = 42f,
+    scaleFrom: Float = 0.94f,
+    content: @Composable () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMs > 0) delay(delayMs.toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        )
+    }
+    val p = progress.value
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = p.coerceIn(0f, 1f)
+            translationY = (1f - p) * offsetYPx
+            val s = scaleFrom + (1f - scaleFrom) * p
+            scaleX = s
+            scaleY = s
+        }
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun RecapIntroSlide(year: Int, fg: Color, sub: Color, cardBg: Color) {
+    val infinite = rememberInfiniteTransition(label = "introInfinite")
+    val rotation by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(22000, easing = LinearEasing)),
+        label = "starSpin"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ctaPulse"
+    )
+    val badgeScale = remember { Animatable(0.55f) }
+    LaunchedEffect(Unit) {
+        badgeScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Monotone Recap", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = fg)
+        StaggeredEnter(delayMs = 0, offsetYPx = 24f) {
+            Text("Monotone Recap", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = fg)
+        }
         Spacer(Modifier.height(28.dp))
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(210.dp)) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(214.dp)
+                .graphicsLayer {
+                    scaleX = badgeScale.value
+                    scaleY = badgeScale.value
+                }
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { rotationZ = rotation }
+            ) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
                 val lobes = 10
@@ -486,38 +606,71 @@ private fun RecapIntroSlide(year: Int, fg: Color, sub: Color, cardBg: Color) {
             Text(year.toString(), fontFamily = DotMatrixFont, fontWeight = FontWeight.Bold, fontSize = 46.sp, color = Color.White)
         }
         Spacer(Modifier.height(28.dp))
-        Text("Your year\nin music", fontFamily = DotMatrixFont, fontSize = 36.sp, lineHeight = 40.sp, color = fg, textAlign = TextAlign.Center)
+        StaggeredEnter(delayMs = 140) {
+            Text("Your year\nin music", fontFamily = DotMatrixFont, fontSize = 36.sp, lineHeight = 40.sp, color = fg, textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(14.dp))
-        Text("A look back at the songs, artists and moments that soundtracked your year.", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub, textAlign = TextAlign.Center)
+        StaggeredEnter(delayMs = 240) {
+            Text("A look back at the songs, artists and moments that soundtracked your year.", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub, textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(34.dp))
-        Text(
-            "Tap to continue →",
-            fontFamily = SpaceMonoFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            color = fg,
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(cardBg)
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-        )
+        StaggeredEnter(delayMs = 360) {
+            Text(
+                "Tap to continue →",
+                fontFamily = SpaceMonoFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = fg,
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = pulse
+                        scaleY = pulse
+                    }
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun RecapMinutesSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color) {
-    val animMin by animateIntAsState(targetValue = recap.totalMinutes, animationSpec = tween(900), label = "recapMin")
+    val countAnim = remember { Animatable(0f) }
+    LaunchedEffect(recap.totalMinutes) {
+        countAnim.snapTo(0f)
+        countAnim.animateTo(
+            targetValue = recap.totalMinutes.toFloat(),
+            animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing)
+        )
+    }
     Column(modifier = Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
-        Text("In ${recap.year} you listened for", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("In ${recap.year} you listened for", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(10.dp))
-        Text("%,d".format(animMin), fontFamily = DotMatrixFont, fontSize = 58.sp, color = fg)
-        Text("minutes", fontFamily = DotMatrixFont, fontSize = 32.sp, color = fg)
+        StaggeredEnter(delayMs = 80, scaleFrom = 0.85f) {
+            Text("%,d".format(countAnim.value.toInt()), fontFamily = DotMatrixFont, fontSize = 58.sp, color = fg)
+        }
+        StaggeredEnter(delayMs = 150) {
+            Text("minutes", fontFamily = DotMatrixFont, fontSize = 32.sp, color = fg)
+        }
         Spacer(Modifier.height(14.dp))
-        Text("That's about ${recap.nonstopDays} day${if (recap.nonstopDays == 1) "" else "s"} of nonstop music.", fontFamily = SpaceMonoFont, fontSize = 13.sp, color = sub)
+        StaggeredEnter(delayMs = 260) {
+            Text("That's about ${recap.nonstopDays} day${if (recap.nonstopDays == 1) "" else "s"} of nonstop music.", fontFamily = SpaceMonoFont, fontSize = 13.sp, color = sub)
+        }
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            RecapMiniStatCard("Daily average", "${recap.dailyAvgMinutes}m", fg, sub, cardBg, Modifier.weight(1f))
-            RecapMiniStatCard("Days with music", "${recap.activeDays}", fg, sub, cardBg, Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f)) {
+                StaggeredEnter(delayMs = 340, offsetYPx = 54f) {
+                    RecapMiniStatCard("Daily average", "${recap.dailyAvgMinutes}m", fg, sub, cardBg, Modifier.fillMaxWidth())
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                StaggeredEnter(delayMs = 430, offsetYPx = 54f) {
+                    RecapMiniStatCard("Days with music", "${recap.activeDays}", fg, sub, cardBg, Modifier.fillMaxWidth())
+                }
+            }
         }
     }
 }
@@ -526,24 +679,45 @@ private fun RecapMinutesSlide(recap: MonotoneRecapData, fg: Color, sub: Color, c
 private fun RecapMonthSlide(recap: MonotoneRecapData, fg: Color, sub: Color) {
     val maxMs = recap.monthlyMs.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     val labels = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
+    val barAnims = remember(recap.monthlyMs) { List(12) { Animatable(0f) } }
+
+    LaunchedEffect(recap.monthlyMs) {
+        barAnims.forEachIndexed { idx, anim ->
+            anim.snapTo(0f)
+            launch {
+                delay(idx * 45L)
+                val target = (recap.monthlyMs[idx].toFloat() / maxMs.toFloat()).coerceIn(0.05f, 1f)
+                anim.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessLow
+                    )
+                )
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
-        Text("Your biggest month", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your biggest month", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(8.dp))
-        Text(recap.biggestMonthName, fontFamily = DotMatrixFont, fontSize = 40.sp, color = fg)
-        Text("${formatHm(recap.biggestMonthMs)} of listening", fontFamily = SpaceMonoFont, fontSize = 13.sp, color = sub)
+        StaggeredEnter(delayMs = 100) {
+            Text(recap.biggestMonthName, fontFamily = DotMatrixFont, fontSize = 40.sp, color = fg)
+        }
+        StaggeredEnter(delayMs = 180) {
+            Text("${formatHm(recap.biggestMonthMs)} of listening", fontFamily = SpaceMonoFont, fontSize = 13.sp, color = sub)
+        }
         Spacer(Modifier.height(40.dp))
         Row(
             modifier = Modifier.fillMaxWidth().height(210.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
         ) {
-            recap.monthlyMs.forEachIndexed { idx, ms ->
+            recap.monthlyMs.forEachIndexed { idx, _ ->
                 val isTop = idx == recap.biggestMonthIdx
-                val frac by animateFloatAsState(
-                    targetValue = (ms.toFloat() / maxMs.toFloat()).coerceIn(0.05f, 1f),
-                    animationSpec = tween(700 + idx * 30),
-                    label = "mBar$idx"
-                )
+                val frac = barAnims[idx].value.coerceIn(0.04f, 1f)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                     Box(
                         modifier = Modifier
@@ -553,7 +727,13 @@ private fun RecapMonthSlide(recap: MonotoneRecapData, fg: Color, sub: Color) {
                             .background(if (isTop) fg else fg.copy(alpha = 0.28f))
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(labels[idx], fontFamily = SpaceMonoFont, fontSize = 10.sp, fontWeight = if (isTop) FontWeight.Bold else FontWeight.Normal, color = if (isTop) fg else sub)
+                    Text(
+                        labels[idx],
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 10.sp,
+                        fontWeight = if (isTop) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isTop) fg else sub
+                    )
                 }
             }
         }
@@ -563,23 +743,42 @@ private fun RecapMonthSlide(recap: MonotoneRecapData, fg: Color, sub: Color) {
 @Composable
 private fun RecapClockSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color) {
     val maxH = recap.hourlyMs.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    val sweepAnim = remember { Animatable(0f) }
+    val infinite = rememberInfiniteTransition(label = "clockBreath")
+    val centerPulse by infinite.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "centerPulse"
+    )
+
+    LaunchedEffect(Unit) {
+        sweepAnim.snapTo(0f)
+        sweepAnim.animateTo(1f, tween(durationMillis = 1200, easing = FastOutSlowInEasing))
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Your listening clock", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your listening clock", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(26.dp))
-        Box(modifier = Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(226.dp), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
                 val inner = size.minDimension * 0.22f
                 val maxLen = size.minDimension * 0.24f
+                val sweep = sweepAnim.value
                 for (h in 0 until 24) {
+                    val delayGate = ((sweep * 28f) - h).coerceIn(0f, 1f)
+                    if (delayGate <= 0f) continue
                     val angle = ((h / 24.0) * 2.0 * PI - PI / 2.0).toFloat()
                     val ratio = (recap.hourlyMs[h].toFloat() / maxH.toFloat()).coerceIn(0.08f, 1f)
-                    val endR = inner + maxLen * ratio
+                    val endR = inner + maxLen * ratio * delayGate
                     val sx = cx + inner * cos(angle)
                     val sy = cy + inner * sin(angle)
                     val ex = cx + endR * cos(angle)
@@ -588,11 +787,15 @@ private fun RecapClockSlide(recap: MonotoneRecapData, fg: Color, sub: Color, car
                         color = if (h == recap.peakHour) fg else fg.copy(alpha = 0.30f),
                         start = Offset(sx, sy),
                         end = Offset(ex, ey),
-                        strokeWidth = if (h == recap.peakHour) 10f else 6f,
+                        strokeWidth = if (h == recap.peakHour) 11f else 6f,
                         cap = StrokeCap.Round
                     )
                 }
-                drawCircle(color = fg.copy(alpha = 0.20f), radius = inner * 0.72f, center = Offset(cx, cy))
+                drawCircle(
+                    color = fg.copy(alpha = 0.22f),
+                    radius = inner * 0.72f * centerPulse,
+                    center = Offset(cx, cy)
+                )
             }
             Text("00", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub, modifier = Modifier.align(Alignment.TopCenter))
             Text("12", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub, modifier = Modifier.align(Alignment.BottomCenter))
@@ -600,50 +803,78 @@ private fun RecapClockSlide(recap: MonotoneRecapData, fg: Color, sub: Color, car
             Text("06", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub, modifier = Modifier.align(Alignment.CenterEnd))
         }
         Spacer(Modifier.height(28.dp))
-        Text(recap.listenerType, fontFamily = DotMatrixFont, fontSize = 30.sp, color = fg, textAlign = TextAlign.Center)
+        StaggeredEnter(delayMs = 240, scaleFrom = 0.88f) {
+            Text(recap.listenerType, fontFamily = DotMatrixFont, fontSize = 30.sp, color = fg, textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(10.dp))
-        Text(
-            "Favorite day: ${recap.favoriteDay}",
-            fontFamily = SpaceMonoFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            color = fg,
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(cardBg)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        )
+        StaggeredEnter(delayMs = 360) {
+            Text(
+                "Favorite day: ${recap.favoriteDay}",
+                fontFamily = SpaceMonoFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = fg,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(cardBg)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun RecapStreakSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color, grayscale: Boolean) {
+    val streakAnim = remember { Animatable(0f) }
+    LaunchedEffect(recap.longestStreakDays) {
+        streakAnim.snapTo(0f)
+        streakAnim.animateTo(
+            targetValue = recap.longestStreakDays.toFloat(),
+            animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+        )
+    }
     Column(modifier = Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
-        Text("Your longest streak", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your longest streak", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(8.dp))
-        Text("${recap.longestStreakDays}", fontFamily = DotMatrixFont, fontSize = 64.sp, color = fg)
-        Text("days in a row", fontFamily = DotMatrixFont, fontSize = 26.sp, color = fg)
+        StaggeredEnter(delayMs = 80, scaleFrom = 0.82f) {
+            Text("${streakAnim.value.toInt()}", fontFamily = DotMatrixFont, fontSize = 64.sp, color = fg)
+        }
+        StaggeredEnter(delayMs = 160) {
+            Text("days in a row", fontFamily = DotMatrixFont, fontSize = 26.sp, color = fg)
+        }
         Spacer(Modifier.height(26.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            RecapMiniStatCard("Longest session", formatHm(recap.longestSessionMs), fg, sub, cardBg, Modifier.weight(1f))
-            RecapMiniStatCard("Biggest day", "${recap.biggestDayLabel}\n${formatHm(recap.biggestDayMs)}", fg, sub, cardBg, Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f)) {
+                StaggeredEnter(delayMs = 260, offsetYPx = 50f) {
+                    RecapMiniStatCard("Longest session", formatHm(recap.longestSessionMs), fg, sub, cardBg, Modifier.fillMaxWidth())
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                StaggeredEnter(delayMs = 340, offsetYPx = 50f) {
+                    RecapMiniStatCard("Biggest day", "${recap.biggestDayLabel}\n${formatHm(recap.biggestDayMs)}", fg, sub, cardBg, Modifier.fillMaxWidth())
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(cardBg)
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MonochromeArtwork(albumId = recap.firstSongAlbumId, grayscale = grayscale, thumbnailSizePx = 120, cornerRadius = 8.dp, modifier = Modifier.size(44.dp))
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("First song of the year", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub)
-                Text(recap.firstSongTitle, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (recap.firstSongArtist.isNotBlank()) {
-                    Text(recap.firstSongArtist, fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        StaggeredEnter(delayMs = 420, offsetYPx = 58f) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(cardBg)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MonochromeArtwork(albumId = recap.firstSongAlbumId, grayscale = grayscale, thumbnailSizePx = 120, cornerRadius = 8.dp, modifier = Modifier.size(44.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("First song of the year", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub)
+                    Text(recap.firstSongTitle, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (recap.firstSongArtist.isNotBlank()) {
+                        Text(recap.firstSongArtist, fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -653,24 +884,32 @@ private fun RecapStreakSlide(recap: MonotoneRecapData, fg: Color, sub: Color, ca
 @Composable
 private fun RecapGenresSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color) {
     Column(modifier = Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
-        Text("Your top genres", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your top genres", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(8.dp))
-        Text(recap.topGenres.firstOrNull()?.title ?: "—", fontFamily = DotMatrixFont, fontSize = 36.sp, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(recap.topGenres.firstOrNull()?.subtitle ?: "", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+        StaggeredEnter(delayMs = 90, scaleFrom = 0.90f) {
+            Text(recap.topGenres.firstOrNull()?.title ?: "—", fontFamily = DotMatrixFont, fontSize = 36.sp, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        StaggeredEnter(delayMs = 160) {
+            Text(recap.topGenres.firstOrNull()?.subtitle ?: "", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+        }
         Spacer(Modifier.height(22.dp))
         recap.topGenres.forEachIndexed { idx, item ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(cardBg)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("${idx + 1}", fontFamily = DotMatrixFont, fontSize = 14.sp, color = fg, modifier = Modifier.width(26.dp))
-                Text(item.title, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = fg, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item.metric, fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+            StaggeredEnter(delayMs = 200 + idx * 75, offsetYPx = 46f) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cardBg)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${idx + 1}", fontFamily = DotMatrixFont, fontSize = 14.sp, color = fg, modifier = Modifier.width(26.dp))
+                    Text(item.title, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = fg, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.metric, fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+                }
             }
         }
     }
@@ -679,75 +918,155 @@ private fun RecapGenresSlide(recap: MonotoneRecapData, fg: Color, sub: Color, ca
 @Composable
 private fun RecapTopAlbumsSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color, grayscale: Boolean) {
     val top = recap.topAlbums.firstOrNull()
+    val infinite = rememberInfiniteTransition(label = "albumFloat")
+    val breath by infinite.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.02f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "albumBreath"
+    )
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Your top albums", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your top albums", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(14.dp))
         if (top != null) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MonochromeArtwork(albumId = top.albumId, grayscale = grayscale, cornerRadius = 20.dp, modifier = Modifier.size(160.dp))
+            StaggeredEnter(delayMs = 80, scaleFrom = 0.78f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = breath
+                            scaleY = breath
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    MonochromeArtwork(albumId = top.albumId, grayscale = grayscale, cornerRadius = 20.dp, modifier = Modifier.size(160.dp))
+                }
             }
             Spacer(Modifier.height(14.dp))
-            Text(top.title, fontFamily = DotMatrixFont, fontSize = 24.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${top.metric} · ${top.plays} plays", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+            StaggeredEnter(delayMs = 170) {
+                Text(top.title, fontFamily = DotMatrixFont, fontSize = 24.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            StaggeredEnter(delayMs = 230) {
+                Text("${top.metric} · ${top.plays} plays", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+            }
             Spacer(Modifier.height(14.dp))
         }
         recap.topAlbums.drop(1).forEachIndexed { idx, item ->
-            RecapListRow(idx + 2, item, fg, sub, cardBg, grayscale)
+            StaggeredEnter(delayMs = 260 + idx * 75, offsetYPx = 40f) {
+                RecapListRow(idx + 2, item, fg, sub, cardBg, grayscale)
+            }
         }
         Spacer(Modifier.height(10.dp))
-        Text("${recap.totalAlbumsCount} albums in your rotation", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub)
+        StaggeredEnter(delayMs = 560) {
+            Text("${recap.totalAlbumsCount} albums in your rotation", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub)
+        }
     }
 }
 
 @Composable
 private fun RecapTopArtistsSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color, grayscale: Boolean) {
     val top = recap.topArtists.firstOrNull()
+    val infinite = rememberInfiniteTransition(label = "artistFloat")
+    val breath by infinite.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "artistBreath"
+    )
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        StaggeredEnter(delayMs = 0) {
             Text("Your top artist", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
-            Spacer(Modifier.height(14.dp))
-            if (top != null) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    MonochromeArtwork(albumId = top.albumId, grayscale = grayscale, cornerRadius = 60.dp, modifier = Modifier.size(150.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        if (top != null) {
+            StaggeredEnter(delayMs = 80, scaleFrom = 0.78f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = breath
+                            scaleY = breath
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    MonochromeArtwork(albumId = top.albumId, grayscale = grayscale, cornerRadius = 75.dp, modifier = Modifier.size(150.dp))
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(top.title, fontFamily = DotMatrixFont, fontSize = 28.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${top.metric} · ${top.subtitle}", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
-                Spacer(Modifier.height(14.dp))
             }
-            recap.topArtists.drop(1).forEachIndexed { idx, item ->
+            Spacer(Modifier.height(14.dp))
+            StaggeredEnter(delayMs = 170) {
+                Text(top.title, fontFamily = DotMatrixFont, fontSize = 28.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            StaggeredEnter(delayMs = 230) {
+                Text("${top.metric} · ${top.subtitle}", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        recap.topArtists.drop(1).forEachIndexed { idx, item ->
+            StaggeredEnter(delayMs = 260 + idx * 75, offsetYPx = 40f) {
                 RecapListRow(idx + 2, item, fg, sub, cardBg, grayscale)
             }
+        }
         Spacer(Modifier.height(10.dp))
-        Text("You listened to ${recap.totalArtistsCount} different artists", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub)
+        StaggeredEnter(delayMs = 560) {
+            Text("You listened to ${recap.totalArtistsCount} different artists", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub)
+        }
     }
 }
 
 @Composable
 private fun RecapTopSongsSlide(recap: MonotoneRecapData, fg: Color, sub: Color, cardBg: Color, grayscale: Boolean) {
     val top = recap.topSongs.firstOrNull()
+    val infinite = rememberInfiniteTransition(label = "vinylSpin")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
+        label = "discRotation"
+    )
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Your top song", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your top song", fontFamily = SpaceMonoFont, fontSize = 15.sp, color = sub)
+        }
         Spacer(Modifier.height(14.dp))
         if (top != null) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(144.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                )
-                MonochromeArtwork(albumId = top.albumId, grayscale = grayscale, cornerRadius = 18.dp, modifier = Modifier.size(148.dp))
+            StaggeredEnter(delayMs = 80, scaleFrom = 0.80f) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Canvas(
+                        modifier = Modifier
+                            .size(164.dp)
+                            .graphicsLayer {
+                                translationX = 28f
+                                rotationZ = spin
+                            }
+                    ) {
+                        drawCircle(Color.Black.copy(alpha = 0.72f), radius = size.minDimension / 2f)
+                        drawCircle(Color.White.copy(alpha = 0.14f), radius = size.minDimension * 0.36f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
+                        drawCircle(Color.White.copy(alpha = 0.10f), radius = size.minDimension * 0.25f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
+                        drawCircle(fg.copy(alpha = 0.35f), radius = size.minDimension * 0.08f)
+                    }
+                    MonochromeArtwork(albumId = top.albumId, grayscale = grayscale, cornerRadius = 18.dp, modifier = Modifier.size(148.dp))
+                }
             }
             Spacer(Modifier.height(14.dp))
-            Text(top.title, fontFamily = DotMatrixFont, fontSize = 22.sp, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${top.subtitle} · ${top.plays} plays · ${top.metric}", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+            StaggeredEnter(delayMs = 170) {
+                Text(top.title, fontFamily = DotMatrixFont, fontSize = 22.sp, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            StaggeredEnter(delayMs = 230) {
+                Text("${top.subtitle} · ${top.plays} plays · ${top.metric}", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = sub)
+            }
             Spacer(Modifier.height(14.dp))
         }
         recap.topSongs.drop(1).forEachIndexed { idx, item ->
-            RecapListRow(idx + 2, item, fg, sub, cardBg, grayscale)
+            StaggeredEnter(delayMs = 260 + idx * 75, offsetYPx = 40f) {
+                RecapListRow(idx + 2, item, fg, sub, cardBg, grayscale)
+            }
         }
         Spacer(Modifier.height(10.dp))
-        Text("You played ${recap.totalSongsCount} different songs", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub)
+        StaggeredEnter(delayMs = 560) {
+            Text("You played ${recap.totalSongsCount} different songs", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = sub)
+        }
     }
 }
 
@@ -762,65 +1081,81 @@ private fun RecapSummarySlide(
     onPlayTop: () -> Unit,
     onWatchAgain: () -> Unit
 ) {
+    val countAnim = remember { Animatable(0f) }
+    LaunchedEffect(recap.totalMinutes) {
+        countAnim.snapTo(0f)
+        countAnim.animateTo(recap.totalMinutes.toFloat(), tween(900, easing = FastOutSlowInEasing))
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Your year at a glance", fontFamily = SpaceMonoFont, fontSize = 14.sp, color = sub)
+        StaggeredEnter(delayMs = 0) {
+            Text("Your year at a glance", fontFamily = SpaceMonoFont, fontSize = 14.sp, color = sub)
+        }
         Spacer(Modifier.height(14.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(cardBg)
-                .padding(20.dp)
-        ) {
-            Text("Monotone Recap", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = fg)
-            Spacer(Modifier.height(8.dp))
-            Text("My ${recap.year} in music", fontFamily = DotMatrixFont, fontSize = 26.sp, color = fg)
-            Spacer(Modifier.height(12.dp))
-            Text("Minutes listened", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub)
-            Text("%,d".format(recap.totalMinutes), fontFamily = DotMatrixFont, fontSize = 36.sp, color = fg)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                RecapSummaryTile("Top artist", recap.topArtists.firstOrNull()?.title ?: "—", recap.topArtists.firstOrNull()?.albumId ?: 0L, fg, sub, grayscale, Modifier.weight(1f))
-                RecapSummaryTile("Top song", recap.topSongs.firstOrNull()?.title ?: "—", recap.topSongs.firstOrNull()?.albumId ?: 0L, fg, sub, grayscale, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                RecapSummaryTile("Top genre", recap.topGenres.firstOrNull()?.title ?: "—", 0L, fg, sub, grayscale, Modifier.weight(1f))
-                RecapSummaryTile("Top album", recap.topAlbums.firstOrNull()?.title ?: "—", recap.topAlbums.firstOrNull()?.albumId ?: 0L, fg, sub, grayscale, Modifier.weight(1f))
+        StaggeredEnter(delayMs = 80, scaleFrom = 0.90f, offsetYPx = 50f) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(cardBg)
+                    .padding(20.dp)
+            ) {
+                Text("Monotone Recap", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = fg)
+                Spacer(Modifier.height(8.dp))
+                Text("My ${recap.year} in music", fontFamily = DotMatrixFont, fontSize = 26.sp, color = fg)
+                Spacer(Modifier.height(12.dp))
+                Text("Minutes listened", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = sub)
+                Text("%,d".format(countAnim.value.toInt()), fontFamily = DotMatrixFont, fontSize = 36.sp, color = fg)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    RecapSummaryTile("Top artist", recap.topArtists.firstOrNull()?.title ?: "—", recap.topArtists.firstOrNull()?.albumId ?: 0L, fg, sub, grayscale, Modifier.weight(1f))
+                    RecapSummaryTile("Top song", recap.topSongs.firstOrNull()?.title ?: "—", recap.topSongs.firstOrNull()?.albumId ?: 0L, fg, sub, grayscale, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    RecapSummaryTile("Top genre", recap.topGenres.firstOrNull()?.title ?: "—", 0L, fg, sub, grayscale, Modifier.weight(1f))
+                    RecapSummaryTile("Top album", recap.topAlbums.firstOrNull()?.title ?: "—", recap.topAlbums.firstOrNull()?.albumId ?: 0L, fg, sub, grayscale, Modifier.weight(1f))
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = onShare,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0E1628)),
-            modifier = Modifier.fillMaxWidth().height(48.dp)
-        ) {
-            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Share", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold)
+        StaggeredEnter(delayMs = 260, offsetYPx = 40f) {
+            Button(
+                onClick = onShare,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0E1628)),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Share", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold)
+            }
         }
         Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = onPlayTop,
-            colors = ButtonDefaults.buttonColors(containerColor = fg.copy(alpha = 0.14f), contentColor = fg),
-            modifier = Modifier.fillMaxWidth().height(48.dp)
-        ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Play top songs", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold)
+        StaggeredEnter(delayMs = 340, offsetYPx = 40f) {
+            Button(
+                onClick = onPlayTop,
+                colors = ButtonDefaults.buttonColors(containerColor = fg.copy(alpha = 0.14f), contentColor = fg),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Play top songs", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold)
+            }
         }
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.clickable(onClick = onWatchAgain).padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Refresh, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Watch again", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = fg)
+        StaggeredEnter(delayMs = 420) {
+            Row(
+                modifier = Modifier.clickable(onClick = onWatchAgain).padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Watch again", fontFamily = SpaceMonoFont, fontSize = 12.sp, color = fg)
+            }
         }
     }
 }

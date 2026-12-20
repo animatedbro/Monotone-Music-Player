@@ -29,6 +29,8 @@ data class GitHubReleaseResponse(
     @SerializedName("tag_name") val tagName: String = "",
     val name: String = "",
     val body: String = "",
+    val draft: Boolean = false,
+    val prerelease: Boolean = false,
     val assets: List<GitHubReleaseAsset> = emptyList()
 )
 
@@ -161,48 +163,50 @@ class AppUpdateManager(private val context: Context) {
 
     private fun fetchLatestRelease(): GitHubReleaseResponse? {
         val ua = "Monotone-Music-Player/${BuildConfig.VERSION_NAME}"
-        val latestReq = Request.Builder()
-            .url("https://api.github.com/repos/animatedbro/Monotone-Music-Player/releases/latest")
-            .header("User-Agent", ua)
-            .header("Accept", "application/vnd.github+json")
-            .build()
-        client.newCall(latestReq).execute().use { res ->
-            if (res.isSuccessful) {
-                res.body?.string()?.let { json ->
-                    return gson.fromJson(json, GitHubReleaseResponse::class.java)
-                }
-            }
-        }
-        // Fallback to first release (supports pre-releases / beta tags)
         val listReq = Request.Builder()
-            .url("https://api.github.com/repos/animatedbro/Monotone-Music-Player/releases?per_page=1")
+            .url("https://api.github.com/repos/animatedbro/Monotone-Music-Player/releases?per_page=30")
             .header("User-Agent", ua)
             .header("Accept", "application/vnd.github+json")
+            .header("Cache-Control", "no-cache")
             .build()
         client.newCall(listReq).execute().use { res ->
             if (!res.isSuccessful) {
                 throw IllegalStateException("GitHub API error (HTTP ${res.code})")
             }
-            res.body?.string()?.let { json ->
-                val arr = gson.fromJson(json, Array<GitHubReleaseResponse>::class.java)
-                return arr?.firstOrNull()
+            val json = res.body?.string().orEmpty()
+            val arr = gson.fromJson(json, Array<GitHubReleaseResponse>::class.java) ?: emptyArray()
+            val candidates = arr.filter { rel ->
+                !rel.draft && rel.tagName.isNotBlank() &&
+                    rel.assets.any { it.name.endsWith(".apk", ignoreCase = true) }
             }
+            if (candidates.isNotEmpty()) {
+                return candidates.maxWithOrNull { a, b ->
+                    compareVersions(normalizeVersion(a.tagName), normalizeVersion(b.tagName))
+                }
+            }
+            return arr.firstOrNull { !it.draft && it.tagName.isNotBlank() }
         }
-        return null
     }
 
-    private fun isNewerVersion(remote: String, local: String): Boolean {
-        val rCore = remote.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
-        val lCore = local.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
-        val maxLen = maxOf(rCore.size, lCore.size)
+    private fun normalizeVersion(raw: String): String =
+        raw.trim().removePrefix("v").removePrefix("V")
+
+    private fun compareVersions(a: String, b: String): Int {
+        val aCore = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val bCore = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(aCore.size, bCore.size)
         for (i in 0 until maxLen) {
-            val rv = rCore.getOrElse(i) { 0 }
-            val lv = lCore.getOrElse(i) { 0 }
-            if (rv != lv) return rv > lv
+            val av = aCore.getOrElse(i) { 0 }
+            val bv = bCore.getOrElse(i) { 0 }
+            if (av != bv) return av.compareTo(bv)
         }
-        val rBeta = remote.contains("-", ignoreCase = true)
-        val lBeta = local.contains("-", ignoreCase = true)
-        if (!rBeta && lBeta) return true
-        return remote != local && rBeta && lBeta
+        val aIsPre = a.contains("-", ignoreCase = true)
+        val bIsPre = b.contains("-", ignoreCase = true)
+        if (!aIsPre && bIsPre) return 1
+        if (aIsPre && !bIsPre) return -1
+        return a.compareTo(b, ignoreCase = true)
     }
+
+    private fun isNewerVersion(remote: String, local: String): Boolean =
+        compareVersions(normalizeVersion(remote), normalizeVersion(local)) > 0
 }
