@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -468,16 +469,35 @@ fun MainScreen(
                                 .fillMaxSize()
                                 .padding(top = innerPadding.calculateTopPadding())
                         ) {
-                            when (selectedTab) {
-                                0 -> HomeScreen(
-                                    vm = vm,
-                                    onOpenSettings = { showSettings = true },
-                                    onOpenStats = { showStats = true },
-                                    onOpenNowPlaying = { showNowPlaying = true }
-                                )
-                                1 -> LibraryScreen(vm = vm, onOpenStats = { showStats = true })
-                                2 -> SearchScreen(vm = vm)
-                                3 -> PlaylistsScreen(vm = vm)
+                            val tabStateHolder = rememberSaveableStateHolder()
+                            AnimatedContent(
+                                targetState = selectedTab,
+                                transitionSpec = {
+                                    if (reducedMotion) {
+                                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                    } else {
+                                        val dir = if (targetState > initialState) 1 else -1
+                                        (slideInHorizontally(NothingMotion.enterTween(180)) { it / 10 * dir } +
+                                            fadeIn(NothingMotion.enterTween(160))) togetherWith
+                                            (slideOutHorizontally(NothingMotion.exitTween(120)) { -it / 10 * dir } +
+                                                fadeOut(NothingMotion.exitTween(120)))
+                                    }
+                                },
+                                label = "mainTabSwitch"
+                            ) { tab ->
+                                tabStateHolder.SaveableStateProvider(tab) {
+                                    when (tab) {
+                                        0 -> HomeScreen(
+                                            vm = vm,
+                                            onOpenSettings = { showSettings = true },
+                                            onOpenStats = { showStats = true },
+                                            onOpenNowPlaying = { showNowPlaying = true }
+                                        )
+                                        1 -> LibraryScreen(vm = vm, onOpenStats = { showStats = true })
+                                        2 -> SearchScreen(vm = vm)
+                                        3 -> PlaylistsScreen(vm = vm)
+                                    }
+                                }
                             }
                         }
                     }

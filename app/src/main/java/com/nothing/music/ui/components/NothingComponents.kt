@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Scale
+import coil.size.Precision
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
 import com.nothing.music.ui.theme.NothingMotion
@@ -111,6 +113,7 @@ fun DotGridBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer()
             .drawWithCache {
                 val spacing = spacingDp.toPx()
                 val stroke = dotRadiusDp.toPx() * 2f
@@ -532,7 +535,7 @@ fun MonochromeArtwork(
             .clip(shape)
             .background(colors.surfaceElevated)
             .then(
-                if (cornerRadius > 0.dp) Modifier.border(0.75.dp, colors.border, shape)
+                if (cornerRadius > 0.dp && !isThumb) Modifier.border(0.75.dp, colors.border, shape)
                 else Modifier
             ),
         contentAlignment = Alignment.Center
@@ -548,6 +551,8 @@ fun MonochromeArtwork(
                     .apply {
                         if (thumbnailSizePx > 0) {
                             size(thumbnailSizePx)
+                            precision(Precision.INEXACT)
+                            scale(Scale.FILL)
                             memoryCacheKey("thumb_${artUri}_$thumbnailSizePx")
                             diskCacheKey("thumb_${artUri}_$thumbnailSizePx")
                             crossfade(false)
