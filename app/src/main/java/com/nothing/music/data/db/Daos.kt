@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -35,10 +36,10 @@ interface SongDao {
     @Query("SELECT * FROM songs ORDER BY dateAddedSec DESC LIMIT 30")
     fun observeRecentlyAdded(): Flow<List<SongEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(songs: List<SongEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(song: SongEntity)
 
     @Query("DELETE FROM songs WHERE id NOT IN (:validIds)")

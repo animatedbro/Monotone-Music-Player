@@ -64,6 +64,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.prefs.PinAction
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import coil.compose.AsyncImage
+import com.nothing.music.data.prefs.AlbumScreenStyle
+import com.nothing.music.ui.components.formatDuration
 import com.nothing.music.data.prefs.SortField
 import com.nothing.music.domain.StatsAggregator
 import com.nothing.music.ui.MainViewModel
@@ -163,6 +173,13 @@ fun LibraryScreen(
 
             groupDetail != null -> {
                 val detail = groupDetail!!
+                val primaryArtist = detail.songs.firstOrNull()?.artist ?: ""
+                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
+                LaunchedEffect(detail.isAlbum, primaryArtist) {
+                    if (detail.isAlbum && primaryArtist.isNotBlank()) {
+                        albumArtistImg = vm.loadArtistImage(primaryArtist)
+                    }
+                }
                 GroupSongsDetailView(
                     title = detail.title,
                     subtitle = detail.subtitle,
@@ -170,6 +187,9 @@ fun LibraryScreen(
                     currentSongId = currentSongId,
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
+                    isAlbum = detail.isAlbum,
+                    albumStyle = settings.albumScreenStyle,
+                    artistImagePath = albumArtistImg,
                     onBack = { groupDetail = null },
                     onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = detail.isAlbum) },
                     onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = detail.isAlbum) },
@@ -653,6 +673,9 @@ fun GroupSongsDetailView(
     currentSongId: Long?,
     isPlaying: Boolean,
     grayscale: Boolean,
+    isAlbum: Boolean = false,
+    albumStyle: AlbumScreenStyle = AlbumScreenStyle.DEFAULT,
+    artistImagePath: String? = null,
     onBack: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -663,6 +686,26 @@ fun GroupSongsDetailView(
     onAddToPlaylist: (SongEntity) -> Unit,
     onEditTags: (SongEntity) -> Unit
 ) {
+    if (isAlbum && albumStyle == AlbumScreenStyle.IMMERSIVE) {
+        ImmersiveAlbumDetailView(
+            title = title,
+            songs = songs,
+            currentSongId = currentSongId,
+            isPlaying = isPlaying,
+            grayscale = grayscale,
+            artistImagePath = artistImagePath,
+            onBack = onBack,
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            onSongClick = onSongClick,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            onToggleFavorite = onToggleFavorite,
+            onAddToPlaylist = onAddToPlaylist,
+            onEditTags = onEditTags
+        )
+        return
+    }
     val colors = LocalNothingColors.current
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -715,6 +758,302 @@ fun GroupSongsDetailView(
                     onEditTags = { onEditTags(song) }
                 )
                 NothingHairlineDivider()
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ImmersiveAlbumDetailView(
+    title: String,
+    songs: List<SongEntity>,
+    currentSongId: Long?,
+    isPlaying: Boolean,
+    grayscale: Boolean,
+    artistImagePath: String?,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onSongClick: (Int) -> Unit,
+    onPlayNext: (SongEntity) -> Unit,
+    onAddToQueue: (SongEntity) -> Unit,
+    onToggleFavorite: (SongEntity) -> Unit,
+    onAddToPlaylist: (SongEntity) -> Unit,
+    onEditTags: (SongEntity) -> Unit
+) {
+    val firstSong = songs.firstOrNull()
+    val artistName = firstSong?.artist?.ifBlank { "Unknown Artist" } ?: "Unknown Artist"
+    val year = firstSong?.year?.takeIf { it > 0 }?.toString()
+    val releaseType = if (songs.size <= 6) "EP" else "Album"
+    val metaLine = listOfNotNull(artistName, releaseType, year).joinToString(" · ")
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 160.dp)
+        ) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp)
+                ) {
+                    MonochromeArtwork(
+                        albumId = firstSong?.albumId ?: 0L,
+                        grayscale = grayscale,
+                        seed = (firstSong?.id ?: 0L).toInt(),
+                        cornerRadius = 0.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.45f),
+                                    0.35f to Color.Transparent,
+                                    0.72f to Color.Black.copy(alpha = 0.80f),
+                                    1.0f to Color.Black
+                                )
+                            )
+                    )
+                    // Top Bar: Back + Shuffle
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .align(Alignment.TopCenter),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
+                            )
+                        }
+                        IconButton(onClick = onShuffle) {
+                            Icon(
+                                Icons.Default.Shuffle,
+                                contentDescription = "Shuffle",
+                                tint = Color.White
+                            )
+                        }
+                    }
+
+                    // Centered bold album title overlapping fade edge
+                    Text(
+                        text = title,
+                        fontFamily = DotMatrixFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 24.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (!artistImagePath.isNullOrBlank()) {
+                            AsyncImage(
+                                model = artistImagePath,
+                                contentDescription = artistName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF262626)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = artistName.take(1).uppercase(),
+                                    fontFamily = SpaceMonoFont,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = metaLine,
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 12.sp,
+                            color = Color(0xFFD0D0D0),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(Modifier.height(22.dp))
+
+                    // Action row: circular dark Shuffle button + large white circular Play button (NO Sample this, NO Save, NO Share)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1F1F1F))
+                                .clickable(onClick = onShuffle),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Shuffle,
+                                contentDescription = "Shuffle Album",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(62.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .clickable(onClick = onPlayAll),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = "Play Album",
+                                tint = Color.Black,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+                }
+            }
+
+            itemsIndexed(songs, key = { _, s -> s.id }) { idx, song ->
+                val isCurrent = currentSongId == song.id
+                var menuOpen by remember { mutableStateOf(false) }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isCurrent) Color(0xFF1A1A1A) else Color.Transparent)
+                        .clickable { onSongClick(idx) }
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.width(34.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isCurrent) {
+                            Icon(
+                                imageVector = Icons.Default.Equalizer,
+                                contentDescription = "Playing",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Text(
+                                text = (idx + 1).toString(),
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 14.sp,
+                                color = Color(0xFFB5B5B5)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            fontFamily = SpaceMonoFont,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        val sub = "${song.artist} · ${formatDuration(song.durationMs)}" +
+                            if (song.playCount > 0) " · ${song.playCount} plays" else ""
+                        Text(
+                            text = sub,
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 11.sp,
+                            color = Color(0xFF9E9E9E),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "Options",
+                                tint = Color(0xFFB5B5B5),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            modifier = Modifier.background(Color(0xFF1A1A1A)).border(1.dp, Color(0xFF333333))
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("PLAY NEXT", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = { menuOpen = false; onPlayNext(song) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("ADD TO QUEUE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = { menuOpen = false; onAddToQueue(song) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (song.isFavorite) "UNFAVORITE" else "FAVORITE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = { menuOpen = false; onToggleFavorite(song) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = { menuOpen = false; onAddToPlaylist(song) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = { menuOpen = false; onEditTags(song) }
+                            )
+                        }
+                    }
+                }
             }
         }
     }

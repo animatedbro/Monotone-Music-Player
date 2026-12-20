@@ -168,6 +168,13 @@ fun SearchScreen(vm: MainViewModel) {
 
             groupDetail != null -> {
                 val d = groupDetail!!
+                val primaryArtist = d.songs.firstOrNull()?.artist ?: ""
+                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
+                LaunchedEffect(d.isAlbum, primaryArtist) {
+                    if (d.isAlbum && primaryArtist.isNotBlank()) {
+                        albumArtistImg = vm.loadArtistImage(primaryArtist)
+                    }
+                }
                 GroupSongsDetailView(
                     title = d.title,
                     subtitle = d.subtitle,
@@ -175,6 +182,9 @@ fun SearchScreen(vm: MainViewModel) {
                     currentSongId = currentSongId,
                     isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
+                    isAlbum = d.isAlbum,
+                    albumStyle = settings.albumScreenStyle,
+                    artistImagePath = albumArtistImg,
                     onBack = { groupDetail = null },
                     onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
                     onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },

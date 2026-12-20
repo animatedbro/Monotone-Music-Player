@@ -30,33 +30,24 @@ import com.nothing.music.ui.theme.SpaceMonoFont
 
 private data class BetaItem(val title: String, val gist: String)
 
-private val betaFeatures = listOf(
-    "NEW IN v2.1.0-BETA" to listOf(
-        BetaItem("REWORKED NOW PLAYING & STANDBY", "Art-driven color backdrop, breathing animated cover art, tappable artist link, and StandBy Always-On Display mode."),
-        BetaItem("DEEZER ARTIST ARTWORK & CACHE", "Local-first cover extraction paired with Deezer API artist photo lookup + LRU & offline Room/disk cache."),
-        BetaItem("3 JETPACK GLANCE WIDGETS", "Monotone Compact (4x1), Square (2x2), and Expanded Player (4x2) home screen widgets.")
+private val betaFeatures: List<Pair<String, List<BetaItem>>> = listOf(
+    "ADDED // v${BuildConfig.VERSION_NAME.uppercase()}" to listOf(
+        BetaItem("NOW PLAYING STYLE OPTION", "Switch between Default and Immersive (full-bleed edge-to-edge artwork fading smoothly behind the title) in Settings -> Appearance & UI. Button layout stays identical."),
+        BetaItem("ALBUM SCREEN STYLE OPTION", "Switch between Default and Immersive album pages in Settings -> Appearance & UI with full-bleed cover art, centered title, artist chip, Play button, and active track highlight."),
+        BetaItem("EDIT LYRICS ACTIONS", "Tapping Edit Lyrics now lets you remove current lyrics, replace them with your own custom LRC (paste or edit), or search LRCLIB to replace them.")
     ),
-    "PLAYBACK & AUDIO" to listOf(
-        BetaItem("SPATIAL AUDIO & LOSSLESS BADGES", "Uses Android Spatializer (Dolby Atmos on compatible headphones) + Virtualizer fallback and flags lossless tracks."),
-        BetaItem("AUTOMIX & CROSSFADE TRANSITIONS", "Switch between Standard, Crossfade (1-12s), or DJ AutoMix with tempo-stretching & reverb (auto-off on albums)."),
-        BetaItem("AUTOPLAY & STATIONS", "Automatically queues similar local tracks when a playlist ends, or start an instant station from any song/artist."),
-        BetaItem("MUSIC HAPTICS", "Pulses your phone's vibration engine along with playback rhythm (toggle in Settings -> Lyrics & Haptics)."),
-        BetaItem("UPGRADED QUEUE & CAST", "Quick Shuffle, Smart Shuffle, Repeat, and AutoPlay chips at the top of Queue, plus post-queue recommendations and Cast shortcut.")
+    "FIXED // v${BuildConfig.VERSION_NAME.uppercase()}" to listOf(
+        BetaItem("PLAYLISTS EMPTYING ON REOPEN", "Fixed Room database upsert behavior so library rescans update songs in place instead of triggering cascade deletes that wiped playlist songs."),
+        BetaItem("IN-APP UPDATES", "Fixed GitHub API User-Agent headers, added Android 'Install unknown apps' permission flow, clear error reporting, and automatic GitHub Release publishing in CI."),
+        BetaItem("BETA CHANGELOG SYNC", "Beta sheet now always reflects the current app version's Added, Fixed, Removed, and Reworked items dynamically.")
     ),
-    "LYRICS & VISUALS" to listOf(
-        BetaItem("REAL-TIME LYRICS & PRONUNCIATION", "Fixed auto-centering synced LRC scroll plus offline romanization for non-Latin scripts (tap the Translate icon)."),
-        BetaItem("LYRICS STUDIO", "Add, edit, reorder, and tap-timestamp lines in real time to build your own synced .lrc lyrics."),
-        BetaItem("CANVAS LOOPING VISUALS", "Subtle dot-matrix orbital motion behind Now Playing and Lyrics (toggle in Settings).")
+    "REMOVED // v${BuildConfig.VERSION_NAME.uppercase()}" to listOf(
+        BetaItem("LUMIV APP ICON OPTION", "Removed the alternate Lumiv launcher icon and restored the single default Monotone icon directly on the launcher activity.")
     ),
-    "INSIGHTS & LIBRARY" to listOf(
-        BetaItem("MONOTONE INSIGHTS (REPLAY)", "Monthly, Yearly Replay, and All-Time Top 5 Songs, Artists, Albums, Genres, milestones, and shareable PNG cards."),
-        BetaItem("PIN FAVORITES (UP TO 6)", "Pin songs, albums, or artists to the top of Library with a custom default action (Play, Shuffle, or Open)."),
-        BetaItem("REIMAGINED ARTIST PAGES", "Custom dot-matrix monogram logos, featured top picks, albums row, and one-tap Station launch.")
-    ),
-    "APPEARANCE & UPDATES" to listOf(
-        BetaItem("AMOLED & MATERIAL YOU", "Pure black AMOLED theme, optional Material You dynamic colors, and Original Color Artwork toggle in Settings."),
-        BetaItem("SWIPE GESTURES & WIDGET", "Swipe right/left on the Mini Player or Now Playing title to skip/go back, plus a home screen playback widget."),
-        BetaItem("IN-PLACE UPDATES & AUTO-BACKUP", "Consistent APK signing for direct updates plus automatic snapshots in Documents/Monotone/ that survive uninstalls.")
+    "REWORKED // v2.1.0-BETA" to listOf(
+        BetaItem("ARTIST PAGE & DEEZER CACHE", "Swipeable crate-style album carousel, sticker artist photo, dynamic color mode, and LRU + Room caching for artist, album, and song artwork."),
+        BetaItem("MOTION & COMPOSE PERFORMANCE", "Centralized Nothing OS motion curves, beat-synced dot visuals, tactile press feedback, reduced-motion support, and keyed lazy lists."),
+        BetaItem("AUTOMIX & 10 GLANCE WIDGETS", "Offline BPM/key analysis, beat-matched blending, and 10 Nothing-style monochrome dot-matrix home screen widgets.")
     )
 )
 
@@ -81,10 +72,15 @@ fun BetaChangelogSheet(onDismiss: () -> Unit) {
             ) {
                 Column {
                     Text("WHAT'S NEW // BETA", fontFamily = DotMatrixFont, fontSize = 20.sp, color = colors.textPrimary)
-                    Text("VERSION ${BuildConfig.VERSION_NAME.uppercase()}", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                    Text(
+                        "VERSION ${BuildConfig.VERSION_NAME.uppercase()} · BUILD ${BuildConfig.VERSION_CODE}",
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 10.sp,
+                        color = colors.textSecondary
+                    )
                 }
                 Text(
-                    "BETA",
+                    "CURRENT",
                     fontFamily = SpaceMonoFont,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
@@ -100,30 +96,44 @@ fun BetaChangelogSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(10.dp))
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().height(440.dp),
+                modifier = Modifier.fillMaxWidth().height(420.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                betaFeatures.forEach { (section, itemsList) ->
+                betaFeatures.forEach { (sectionTitle, items) ->
                     item {
                         Text(
-                            section,
+                            text = sectionTitle,
                             fontFamily = SpaceMonoFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 1.4.sp,
-                            color = colors.textSecondary
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                     }
-                    items(itemsList) { entry ->
+                    items(items) { item ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                                .padding(10.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.surfaceElevated)
+                                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                .padding(12.dp)
                         ) {
-                            Text(entry.title, fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = colors.textPrimary)
-                            Spacer(Modifier.height(3.dp))
-                            Text(entry.gist, fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary, lineHeight = 15.sp)
+                            Text(
+                                text = item.title,
+                                fontFamily = DotMatrixFont,
+                                fontSize = 13.sp,
+                                color = colors.textPrimary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = item.gist,
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
+                                color = colors.textSecondary
+                            )
                         }
                     }
                 }

@@ -120,6 +120,7 @@ fun LyricsScreen(
     var fetching by remember { mutableStateOf(false) }
     var showStudio by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
+    var showEditOptionsDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val userScrollDetector = remember {
@@ -186,7 +187,7 @@ fun LyricsScreen(
                     IconButton(onClick = { showSearchDialog = true }) {
                         Icon(Icons.Default.Search, contentDescription = "Search LRCLIB", tint = Color.White)
                     }
-                    IconButton(onClick = { showStudio = !showStudio }) {
+                    IconButton(onClick = { if (showStudio) showStudio = false else if (song != null) showEditOptionsDialog = true }) {
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "Lyrics Studio",
@@ -439,6 +440,54 @@ fun LyricsScreen(
         }
     }
 
+    if (showEditOptionsDialog && song != null) {
+        val hasLyrics = !lyricsEntity?.syncedLrc.isNullOrBlank() || !lyricsEntity?.plainLyrics.isNullOrBlank()
+        AlertDialog(
+            onDismissRequest = { showEditOptionsDialog = false },
+            containerColor = Color(0xFF141414),
+            title = { Text("EDIT LYRICS", fontFamily = DotMatrixFont, fontSize = 18.sp, color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            showEditOptionsDialog = false
+                            showStudio = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("REPLACE WITH CUSTOM LRC", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showEditOptionsDialog = false
+                            showSearchDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("SEARCH LRCLIB", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                    }
+                    if (hasLyrics) {
+                        OutlinedButton(
+                            onClick = {
+                                showEditOptionsDialog = false
+                                vm.deleteLyrics(song.id)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("REMOVE CURRENT LYRICS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color(0xFFD71921))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showEditOptionsDialog = false }) {
+                    Text("CANCEL", fontFamily = SpaceMonoFont, color = Color(0xFF9E9E9E))
+                }
+            }
+        )
+    }
+
     if (showSearchDialog && song != null) {
         var query by remember { mutableStateOf("${song.title} ${song.artist}") }
         var matches by remember { mutableStateOf<List<LrcLibResponse>>(emptyList()) }
@@ -513,6 +562,8 @@ private fun LyricsStudioPanel(
         }
     }
     var newLineText by remember { mutableStateOf("") }
+    var showPasteDialog by remember { mutableStateOf(false) }
+    var rawLrcInput by remember { mutableStateOf(initialText) }
 
     Column(
         modifier = Modifier
@@ -525,7 +576,8 @@ private fun LyricsStudioPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("LYRICS STUDIO", fontFamily = DotMatrixFont, fontSize = 18.sp, color = Color.White)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { showPasteDialog = true }) { Text("PASTE LRC", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White) }
                 TextButton(onClick = onCancel) { Text("CANCEL", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color(0xFF9E9E9E)) }
                 TextButton(onClick = {
                     val out = lines.joinToString("\n") { (ts, txt) ->
@@ -604,5 +656,30 @@ private fun LyricsStudioPanel(
                 NothingHairlineDivider()
             }
         }
+    }
+
+    if (showPasteDialog) {
+        AlertDialog(
+            onDismissRequest = { showPasteDialog = false },
+            containerColor = Color(0xFF141414),
+            title = { Text("PASTE CUSTOM LRC", fontFamily = DotMatrixFont, fontSize = 18.sp, color = Color.White) },
+            text = {
+                OutlinedTextField(
+                    value = rawLrcInput,
+                    onValueChange = { rawLrcInput = it },
+                    placeholder = { Text("[00:12.00]Lyric line...", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                    modifier = Modifier.fillMaxWidth().height(220.dp)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPasteDialog = false
+                    if (rawLrcInput.isNotBlank()) onSaveLrc(rawLrcInput.trim())
+                }) { Text("SAVE", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasteDialog = false }) { Text("CANCEL", fontFamily = SpaceMonoFont, color = Color(0xFF9E9E9E)) }
+            }
+        )
     }
 }

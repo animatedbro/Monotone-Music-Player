@@ -2,6 +2,9 @@ package com.nothing.music.data.update
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
@@ -47,7 +50,9 @@ sealed interface UpdateState {
 class AppUpdateManager(private val context: Context) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
         .build()
     private val gson = Gson()
 
@@ -58,9 +63,9 @@ class AppUpdateManager(private val context: Context) {
         _state.value = UpdateState.Checking
         runCatching {
             val release = fetchLatestRelease()
-                ?: throw IllegalStateException("No GitHub release found")
+                ?: throw IllegalStateException("No GitHub release found. Publish a release with an .apk asset.")
             val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-                ?: throw IllegalStateException("No APK attached to ${release.tagName}")
+                ?: throw IllegalStateException("No APK attached to release ${release.tagName}")
 
             val remoteVer = release.tagName.trim().removePrefix("v").removePrefix("V")
             val localVer = BuildConfig.VERSION_NAME.trim().removePrefix("v").removePrefix("V")
@@ -68,7 +73,7 @@ class AppUpdateManager(private val context: Context) {
             if (isNewerVersion(remoteVer, localVer)) {
                 _state.value = UpdateState.Available(
                     version = release.tagName.ifBlank { remoteVer },
-                    notes = release.body.trim().take(280),
+                    notes = release.body.trim().take(400),
                     downloadUrl = apkAsset.downloadUrl,
                     assetSizeBytes = apkAsset.size
                 )
@@ -89,10 +94,11 @@ class AppUpdateManager(private val context: Context) {
 
             val req = Request.Builder()
                 .url(downloadUrl)
+                .header("User-Agent", "Monotone-Music-Player/${BuildConfig.VERSION_NAME}")
                 .header("Accept", "application/octet-stream")
                 .build()
             client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code}")
+                if (!res.isSuccessful) throw IllegalStateException("Download failed (HTTP ${res.code})")
                 val body = res.body ?: throw IllegalStateException("Empty APK response")
                 val total = body.contentLength()
                 var readTotal = 0L
@@ -113,7 +119,7 @@ class AppUpdateManager(private val context: Context) {
                 }
             }
             if (!dest.exists() || dest.length() < 1024L) {
-                throw IllegalStateException("Downloaded APK is invalid")
+                throw IllegalStateException("Downloaded APK is invalid or empty")
             }
             _state.value = UpdateState.ReadyToInstall(dest)
             withContext(Dispatchers.Main) {
@@ -125,21 +131,39 @@ class AppUpdateManager(private val context: Context) {
     }
 
     fun launchInstaller(apkFile: File) {
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(permIntent)
+            }
+            _state.value = UpdateState.ReadyToInstall(apkFile)
+            return
         }
-        context.startActivity(intent)
+
+        runCatching {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure { err ->
+            _state.value = UpdateState.Error("Install failed: ${err.message ?: "unknown error"}")
+        }
     }
 
     private fun fetchLatestRelease(): GitHubReleaseResponse? {
+        val ua = "Monotone-Music-Player/${BuildConfig.VERSION_NAME}"
         val latestReq = Request.Builder()
             .url("https://api.github.com/repos/animatedbro/Monotone-Music-Player/releases/latest")
+            .header("User-Agent", ua)
             .header("Accept", "application/vnd.github+json")
             .build()
         client.newCall(latestReq).execute().use { res ->
@@ -152,14 +176,16 @@ class AppUpdateManager(private val context: Context) {
         // Fallback to first release (supports pre-releases / beta tags)
         val listReq = Request.Builder()
             .url("https://api.github.com/repos/animatedbro/Monotone-Music-Player/releases?per_page=1")
+            .header("User-Agent", ua)
             .header("Accept", "application/vnd.github+json")
             .build()
         client.newCall(listReq).execute().use { res ->
-            if (res.isSuccessful) {
-                res.body?.string()?.let { json ->
-                    val arr = gson.fromJson(json, Array<GitHubReleaseResponse>::class.java)
-                    return arr?.firstOrNull()
-                }
+            if (!res.isSuccessful) {
+                throw IllegalStateException("GitHub API error (HTTP ${res.code})")
+            }
+            res.body?.string()?.let { json ->
+                val arr = gson.fromJson(json, Array<GitHubReleaseResponse>::class.java)
+                return arr?.firstOrNull()
             }
         }
         return null
@@ -174,7 +200,6 @@ class AppUpdateManager(private val context: Context) {
             val lv = lCore.getOrElse(i) { 0 }
             if (rv != lv) return rv > lv
         }
-        // If core numbers match, stable release is newer than -beta
         val rBeta = remote.contains("-", ignoreCase = true)
         val lBeta = local.contains("-", ignoreCase = true)
         if (!rBeta && lBeta) return true

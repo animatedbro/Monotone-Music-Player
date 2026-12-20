@@ -137,6 +137,10 @@ class LyricsRepository(
         }
     }
 
+    suspend fun deleteLyrics(songId: Long) {
+        lyricsDao.delete(songId)
+    }
+
     suspend fun saveManualLyrics(songId: Long, text: String) {
         val isSynced = LrcParser.parse(text).isNotEmpty()
         lyricsDao.upsert(

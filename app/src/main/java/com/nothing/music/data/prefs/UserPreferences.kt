@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
-enum class AppIconStyle { DEFAULT, LUMIV }
+enum class NowPlayingStyle { DEFAULT, IMMERSIVE }
+enum class AlbumScreenStyle { DEFAULT, IMMERSIVE }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class AutoMixLength { SHORT, AUTO, LONG }
@@ -28,7 +29,8 @@ enum class HapticIntensity { LIGHT, MEDIUM, STRONG }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val appIcon: AppIconStyle = AppIconStyle.DEFAULT,
+    val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.DEFAULT,
+    val albumScreenStyle: AlbumScreenStyle = AlbumScreenStyle.DEFAULT,
     val dynamicColor: Boolean = false,
     val grayscaleArtwork: Boolean = true,
     val autoFetchArtistArt: Boolean = true,
@@ -75,7 +77,8 @@ class UserPreferences(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val APP_ICON = stringPreferencesKey("app_icon")
+        val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
+        val ALBUM_SCREEN_STYLE = stringPreferencesKey("album_screen_style")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
         val AUTO_FETCH_ARTIST_ART = booleanPreferencesKey("auto_fetch_artist_art")
@@ -123,14 +126,16 @@ class UserPreferences(private val context: Context) {
         val pinAct = prefs[Keys.PIN_ACTION]?.let { runCatching { PinAction.valueOf(it) }.getOrNull() } ?: PinAction.OPEN
         val hMode = prefs[Keys.HAPTIC_MODE]?.let { runCatching { HapticMode.valueOf(it) }.getOrNull() } ?: HapticMode.FULL_MIX
         val hInt = prefs[Keys.HAPTIC_INTENSITY]?.let { runCatching { HapticIntensity.valueOf(it) }.getOrNull() } ?: HapticIntensity.MEDIUM
-        val iconStyle = prefs[Keys.APP_ICON]?.let { runCatching { AppIconStyle.valueOf(it) }.getOrNull() } ?: AppIconStyle.DEFAULT
+        val npStyle = prefs[Keys.NOW_PLAYING_STYLE]?.let { runCatching { NowPlayingStyle.valueOf(it) }.getOrNull() } ?: NowPlayingStyle.DEFAULT
+        val albumStyle = prefs[Keys.ALBUM_SCREEN_STYLE]?.let { runCatching { AlbumScreenStyle.valueOf(it) }.getOrNull() } ?: AlbumScreenStyle.DEFAULT
         val tabs = prefs[Keys.LIBRARY_TABS]?.split(",")?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
             ?: listOf("SONGS", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS")
         val eqBands = prefs[Keys.EQ_BANDS]?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 5 }
             ?: listOf(0, 0, 0, 0, 0)
         AppSettings(
             themeMode = theme,
-            appIcon = iconStyle,
+            nowPlayingStyle = npStyle,
+            albumScreenStyle = albumStyle,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
             autoFetchArtistArt = prefs[Keys.AUTO_FETCH_ARTIST_ART] ?: true,
@@ -189,7 +194,8 @@ class UserPreferences(private val context: Context) {
     }
 
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[Keys.THEME_MODE] = mode.name } }
-    suspend fun setAppIcon(style: AppIconStyle) { context.dataStore.edit { it[Keys.APP_ICON] = style.name } }
+    suspend fun setNowPlayingStyle(style: NowPlayingStyle) { context.dataStore.edit { it[Keys.NOW_PLAYING_STYLE] = style.name } }
+    suspend fun setAlbumScreenStyle(style: AlbumScreenStyle) { context.dataStore.edit { it[Keys.ALBUM_SCREEN_STYLE] = style.name } }
     suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
     suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }
     suspend fun setAutoFetchArtistArt(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_FETCH_ARTIST_ART] = v } }

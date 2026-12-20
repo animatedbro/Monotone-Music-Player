@@ -22,9 +22,9 @@ import com.nothing.music.data.prefs.HapticIntensity
 import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
-import com.nothing.music.data.prefs.AppIconStyle
+import com.nothing.music.data.prefs.AlbumScreenStyle
+import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.data.prefs.AutoMixLength
-import com.nothing.music.ui.theme.AppIconManager
 import com.nothing.music.data.prefs.TransitionMode
 import com.nothing.music.data.tags.TagEditRequest
 import com.nothing.music.data.tags.TagEditResult
@@ -440,6 +440,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteLyrics(songId: Long) {
+        viewModelScope.launch {
+            c.lyricsRepository.deleteLyrics(songId)
+            _statusMessage.value = "LYRICS REMOVED"
+        }
+    }
+
     fun startBulkLyricsFetch() {
         BulkLyricsWorker.enqueue(app)
         WorkManager.getInstance(app)
@@ -470,10 +477,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Settings
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
-    fun setAppIcon(style: AppIconStyle) = viewModelScope.launch {
-        c.preferences.setAppIcon(style)
-        AppIconManager.applyIcon(getApplication(), style)
-        showMessage("APP ICON SET TO ${style.name}")
+    fun setNowPlayingStyle(style: NowPlayingStyle) = viewModelScope.launch {
+        c.preferences.setNowPlayingStyle(style)
+        showMessage("NOW PLAYING: ${style.name}")
+    }
+    fun setAlbumScreenStyle(style: AlbumScreenStyle) = viewModelScope.launch {
+        c.preferences.setAlbumScreenStyle(style)
+        showMessage("ALBUM SCREEN: ${style.name}")
     }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }

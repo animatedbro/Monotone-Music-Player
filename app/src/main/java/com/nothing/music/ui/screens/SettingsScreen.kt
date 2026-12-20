@@ -50,10 +50,8 @@ import com.nothing.music.data.prefs.HapticIntensity
 import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import com.nothing.music.R
-import com.nothing.music.data.prefs.AppIconStyle
+import com.nothing.music.data.prefs.AlbumScreenStyle
+import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
 import com.nothing.music.BuildConfig
@@ -129,63 +127,21 @@ fun SettingsScreen(
                         onSelect = { vm.setThemeMode(ThemeMode.entries[it]) }
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text("APP ICON", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                    Text("NOW PLAYING STYLE", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(
-                                    width = if (settings.appIcon == AppIconStyle.DEFAULT) 2.dp else 1.dp,
-                                    color = if (settings.appIcon == AppIconStyle.DEFAULT) colors.textPrimary else colors.border,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { vm.setAppIcon(AppIconStyle.DEFAULT) }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(androidx.compose.ui.graphics.Color.Black)
-                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("M", fontFamily = DotMatrixFont, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color.White)
-                            }
-                            Text("DEFAULT", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = colors.textPrimary)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(
-                                    width = if (settings.appIcon == AppIconStyle.LUMIV) 2.dp else 1.dp,
-                                    color = if (settings.appIcon == AppIconStyle.LUMIV) colors.textPrimary else colors.border,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { vm.setAppIcon(AppIconStyle.LUMIV) }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_launcher_alt_fg),
-                                contentDescription = "Lumiv Icon",
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                            )
-                            Text("LUMIV", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = colors.textPrimary)
-                        }
-                    }
+                    NothingSegmentedControl(
+                        items = listOf("DEFAULT", "IMMERSIVE"),
+                        selectedIndex = settings.nowPlayingStyle.ordinal,
+                        onSelect = { vm.setNowPlayingStyle(NowPlayingStyle.entries[it]) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text("ALBUM SCREEN STYLE", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                    Spacer(Modifier.height(6.dp))
+                    NothingSegmentedControl(
+                        items = listOf("DEFAULT", "IMMERSIVE"),
+                        selectedIndex = settings.albumScreenStyle.ordinal,
+                        onSelect = { vm.setAlbumScreenStyle(AlbumScreenStyle.entries[it]) }
+                    )
                     Spacer(Modifier.height(10.dp))
                     ToggleRow("DYNAMIC COLOR (MATERIAL YOU)", settings.dynamicColor) { vm.setDynamicColor(it) }
                     ToggleRow("COLOR ARTWORK (ORIGINAL)", !settings.grayscaleArtwork) { vm.setGrayscaleArtwork(!it) }
@@ -507,7 +463,7 @@ fun SettingsScreen(
                     SectionHeader("ABOUT // FORMATS")
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "MONOTONE v2.0.0\n" +
+                        "MONOTONE v${BuildConfig.VERSION_NAME}\n" +
                             "OFFLINE-FIRST MONOCHROME PLAYER.\n" +
                             "DECODERS: MEDIA3 EXOPLAYER + MIDI + JELLYFIN FFMPEG (MP3, FLAC, ALAC, WAV, APE, AAC, M4A, OGG, OPUS, MKA, AMR, MIDI, WMA, AC3, DTS).\n" +
                             "SPATIAL AUDIO USES ANDROID SPATIALIZER ON COMPATIBLE HARDWARE & VIRTUALIZER FALLBACK.",

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -92,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.domain.SmartShuffleEngine
 import com.nothing.music.playback.RepeatState
 import com.nothing.music.ui.MainViewModel
@@ -183,7 +185,47 @@ fun NowPlayingScreen(
                 }
             }
     ) {
-        if (settings.showCanvasVisuals) {
+        val isImmersive = settings.nowPlayingStyle == NowPlayingStyle.IMMERSIVE
+        if (isImmersive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.66f)
+                    .align(Alignment.TopCenter)
+            ) {
+                with(sharedTransitionScope) {
+                    MonochromeArtwork(
+                        albumId = song?.albumId ?: 0L,
+                        grayscale = settings.grayscaleArtwork,
+                        seed = (song?.id ?: 0L).toInt(),
+                        cornerRadius = 0.dp,
+                        modifier = Modifier
+                            .sharedElement(
+                                state = rememberSharedContentState(key = "artwork"),
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                            }
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.42f),
+                                0.16f to Color.Transparent,
+                                0.52f to Color.Transparent,
+                                0.78f to bottomTone.copy(alpha = 0.78f),
+                                1.0f to Color.Black
+                            )
+                        )
+                )
+            }
+        } else if (settings.showCanvasVisuals) {
             CanvasLoopVisual(isPlaying = playback.isPlaying, bpm = currentBpm, modifier = Modifier.fillMaxSize())
         }
 
@@ -310,30 +352,34 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(Modifier.weight(0.55f))
+            if (isImmersive) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(0.55f))
 
-            // Hero Expressive Animated Artwork
-            with(sharedTransitionScope) {
-                MonochromeArtwork(
-                    albumId = song?.albumId ?: 0L,
-                    grayscale = settings.grayscaleArtwork,
-                    seed = (song?.id ?: 0L).toInt(),
-                    cornerRadius = 24.dp,
-                    modifier = Modifier
-                        .sharedElement(
-                            state = rememberSharedContentState(key = "artwork"),
-                            animatedVisibilityScope = animatedVisibilityScope
-                        )
-                        .fillMaxWidth(0.90f)
-                        .aspectRatio(1f)
-                        .graphicsLayer {
-                            scaleX = coverScale
-                            scaleY = coverScale
-                        }
-                )
+                // Hero Expressive Animated Artwork
+                with(sharedTransitionScope) {
+                    MonochromeArtwork(
+                        albumId = song?.albumId ?: 0L,
+                        grayscale = settings.grayscaleArtwork,
+                        seed = (song?.id ?: 0L).toInt(),
+                        cornerRadius = 24.dp,
+                        modifier = Modifier
+                            .sharedElement(
+                                state = rememberSharedContentState(key = "artwork"),
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                            .fillMaxWidth(0.90f)
+                            .aspectRatio(1f)
+                            .graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                            }
+                    )
+                }
+
+                Spacer(Modifier.weight(0.65f))
             }
-
-            Spacer(Modifier.weight(0.65f))
 
             // Clean Hierarchy: Swipeable Title (with live drag feedback) + Tappable Artist + Pop Favorite
             val titleDragX = remember { Animatable(0f) }
