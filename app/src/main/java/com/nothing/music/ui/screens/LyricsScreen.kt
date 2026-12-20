@@ -372,15 +372,12 @@ fun LyricsScreen(
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    Slider(
-                        value = if (playback.durationMs > 0L) (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
-                        onValueChange = { frac -> vm.seekTo((frac * playback.durationMs).toLong()) },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.Transparent,
-                            activeTrackColor = Color.White.copy(alpha = 0.90f),
-                            inactiveTrackColor = Color.White.copy(alpha = 0.25f)
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(18.dp)
+                    DottedSeekBar(
+                        positionMs = playback.positionMs,
+                        durationMs = playback.durationMs,
+                        isPlaying = playback.isPlaying,
+                        onSeek = { vm.seekTo(it) },
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),

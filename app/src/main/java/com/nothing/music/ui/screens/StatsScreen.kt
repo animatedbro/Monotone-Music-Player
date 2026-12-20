@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,9 +85,10 @@ fun StatsScreen(
     val isPlaying by vm.isPlayingFlow.collectAsState()
 
     var scopeTab by remember { mutableIntStateOf(0) } // 0 = MONTHLY, 1 = YEARLY REPLAY, 2 = ALL TIME
+    var showRecap by remember { mutableStateOf(false) }
     var allEvents by remember { mutableStateOf<List<ListeningEventEntity>>(emptyList()) }
-    LaunchedEffect(scopeTab, monthEvents.size) {
-        if (scopeTab > 0) allEvents = vm.getAllListeningEvents()
+    LaunchedEffect(scopeTab, showRecap, monthEvents.size) {
+        if (scopeTab > 0 || showRecap) allEvents = vm.getAllListeningEvents()
     }
 
     var rankByPlays by remember { mutableStateOf(false) }
@@ -117,7 +120,32 @@ fun StatsScreen(
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         DotGridBackground()
 
-        if (drillDown != null) {
+        if (showRecap) {
+            val yearEvents = remember(allEvents, currentYear) {
+                allEvents.filter { it.monthKey.startsWith(currentYear) }
+            }
+            val recapSummary = remember(yearEvents, playlists, settings.multiArtistParsing, currentYear) {
+                StatsAggregator.computeStats(
+                    "MONOTONE RECAP $currentYear",
+                    yearEvents,
+                    rankByPlays = false,
+                    playlists = playlists,
+                    multiArtistParsing = settings.multiArtistParsing
+                )
+            }
+            MonotoneRecapScreen(
+                year = currentYear.toIntOrNull() ?: 2026,
+                events = yearEvents,
+                allSongs = allSongs,
+                summary = recapSummary,
+                grayscale = settings.grayscaleArtwork,
+                onPlayTopSongs = { songs ->
+                    showRecap = false
+                    vm.playSongs(songs, 0)
+                },
+                onClose = { showRecap = false }
+            )
+        } else if (drillDown != null) {
             val d = drillDown!!
             GroupSongsDetailView(
                 title = d.title,
@@ -163,11 +191,66 @@ fun StatsScreen(
 
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     NothingSegmentedControl(
-                        items = listOf("MONTHLY", "ECHO 2026", "ALL TIME"),
+                        items = listOf("MONTHLY", "ECHO $currentYear", "ALL TIME"),
                         selectedIndex = scopeTab,
                         onSelect = { scopeTab = it }
                     )
                 }
+
+                // Monotone Recap entry banner
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.accent)
+                        .clickable { showRecap = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "MONOTONE RECAP",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 10.sp,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "Your $currentYear Recap",
+                                fontFamily = DotMatrixFont,
+                                fontSize = 20.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                "Tap to relive your year in music",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 10.sp,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(19.dp))
+                                .background(Color.White.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = "Open Monotone Recap",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
 
                 if (scopeTab == 0) {
                     Row(
