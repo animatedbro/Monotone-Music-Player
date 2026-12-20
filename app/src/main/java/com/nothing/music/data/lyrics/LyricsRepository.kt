@@ -18,6 +18,7 @@ class LyricsRepository(
 
     /**
      * Priority order:
+     * 0. User override in Room cache (MANUAL, LRCLIB_USER, or REMOVED tombstone)
      * 1. Embedded synced lyrics in audio file
      * 2. Local .lrc file next to song
      * 3. Room cache (synced, or plain if offline)
@@ -26,6 +27,15 @@ class LyricsRepository(
      */
     suspend fun loadLyrics(song: SongEntity, allowNetwork: Boolean): LyricsCacheEntity? =
         withContext(Dispatchers.IO) {
+            // 0. Always honor user overrides (custom LRC, LRCLIB search pick, or explicit removal)
+            val existing = lyricsDao.getLyrics(song.id)
+            if (existing != null) {
+                when (existing.source) {
+                    "MANUAL", "LRCLIB_USER" -> return@withContext existing
+                    "REMOVED" -> return@withContext null
+                }
+            }
+
             var plainFallback: LyricsCacheEntity? = null
 
             // 1. Embedded lyrics
@@ -67,7 +77,7 @@ class LyricsRepository(
             }
 
             // 3. Room cache
-            val cached = lyricsDao.getLyrics(song.id)
+            val cached = existing
             if (cached != null && !cached.syncedLrc.isNullOrBlank()) {
                 return@withContext cached
             }
@@ -138,7 +148,15 @@ class LyricsRepository(
     }
 
     suspend fun deleteLyrics(songId: Long) {
-        lyricsDao.delete(songId)
+        lyricsDao.upsert(
+            LyricsCacheEntity(
+                songId = songId,
+                syncedLrc = null,
+                plainLyrics = null,
+                source = "REMOVED",
+                fetchedAt = System.currentTimeMillis()
+            )
+        )
     }
 
     suspend fun saveManualLyrics(songId: Long, text: String) {
@@ -160,7 +178,7 @@ class LyricsRepository(
                 songId = songId,
                 syncedLrc = match.syncedLyrics,
                 plainLyrics = match.plainLyrics,
-                source = "LRCLIB",
+                source = "LRCLIB_USER",
                 fetchedAt = System.currentTimeMillis()
             )
         )

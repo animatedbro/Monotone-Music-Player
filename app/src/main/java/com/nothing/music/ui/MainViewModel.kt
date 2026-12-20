@@ -172,8 +172,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
-            playbackState.collect { st ->
-                val song = st.currentSong ?: return@collect
+            currentSongId.collect { id ->
+                if (id == null) return@collect
+                val song = playbackState.value.currentSong?.takeIf { it.id == id }
+                    ?: allSongs.value.firstOrNull { it.id == id }
+                    ?: return@collect
                 val allowNet = settings.value.autoFetchLyrics
                 c.lyricsRepository.loadLyrics(song, allowNetwork = allowNet)
             }

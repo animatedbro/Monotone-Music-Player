@@ -383,24 +383,33 @@ fun LyricsScreen(
                             Spacer(Modifier.height(10.dp))
                             Text("FETCH FROM LRCLIB OR OPEN LYRICS STUDIO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color(0xFF9E9E9E), textAlign = TextAlign.Center)
                             Spacer(Modifier.height(22.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(onClick = {
-                                    fetching = true
-                                    vm.fetchLyricsForCurrent { fetching = false }
-                                }) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("FETCH", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        fetching = true
+                                        vm.fetchLyricsForCurrent { fetching = false }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("FETCH", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
                                 }
-                                OutlinedButton(onClick = { showSearchDialog = true }) {
-                                    Icon(Icons.Default.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("SEARCH", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                                OutlinedButton(
+                                    onClick = { showSearchDialog = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Default.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("SEARCH", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
                                 }
-                                OutlinedButton(onClick = { showStudio = true }) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("STUDIO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                                OutlinedButton(
+                                    onClick = { showStudio = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Default.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("STUDIO", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -570,15 +579,19 @@ private fun LyricsStudioPanel(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text("LYRICS STUDIO", fontFamily = DotMatrixFont, fontSize = 18.sp, color = Color.White)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { showPasteDialog = true }) { Text("PASTE LRC", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White) }
-                TextButton(onClick = onCancel) { Text("CANCEL", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color(0xFF9E9E9E)) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { showPasteDialog = true }) {
+                    Text("PASTE LRC", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
+                }
+                TextButton(onClick = onCancel) {
+                    Text("CANCEL", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color(0xFF9E9E9E), maxLines = 1, softWrap = false)
+                }
                 TextButton(onClick = {
                     val out = lines.joinToString("\n") { (ts, txt) ->
                         if (ts != null) {
@@ -589,7 +602,9 @@ private fun LyricsStudioPanel(
                         } else txt
                     }
                     onSaveLrc(out)
-                }) { Text("SAVE LRC", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.White) }
+                }) {
+                    Text("SAVE LRC", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
+                }
             }
         }
 

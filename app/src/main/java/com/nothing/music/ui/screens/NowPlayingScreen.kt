@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -192,6 +193,7 @@ fun NowPlayingScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.66f)
                     .align(Alignment.TopCenter)
+                    .clipToBounds()
             ) {
                 with(sharedTransitionScope) {
                     MonochromeArtwork(
@@ -218,8 +220,9 @@ fun NowPlayingScreen(
                             Brush.verticalGradient(
                                 0.0f to Color.Black.copy(alpha = 0.42f),
                                 0.16f to Color.Transparent,
-                                0.52f to Color.Transparent,
-                                0.78f to bottomTone.copy(alpha = 0.78f),
+                                0.50f to Color.Transparent,
+                                0.74f to bottomTone.copy(alpha = 0.85f),
+                                0.94f to Color.Black,
                                 1.0f to Color.Black
                             )
                         )
