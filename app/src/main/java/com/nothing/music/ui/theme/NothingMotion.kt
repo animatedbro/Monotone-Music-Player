@@ -30,20 +30,20 @@ object NothingMotion {
     val EaseInOutSmooth = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)
 
     // 3-tier duration scale
-    const val MICRO_MS = 110
-    const val CONTROL_MS = 200
-    const val CONTROL_EXIT_MS = 140
-    const val SCREEN_MS = 320
-    const val SCREEN_EXIT_MS = 220
+    const val MICRO_MS = 85
+    const val CONTROL_MS = 140
+    const val CONTROL_EXIT_MS = 100
+    const val SCREEN_MS = 220
+    const val SCREEN_EXIT_MS = 150
 
     val TactilePressSpring = spring<Float>(
-        dampingRatio = 0.62f,
-        stiffness = Spring.StiffnessMedium
+        dampingRatio = 0.76f,
+        stiffness = Spring.StiffnessHigh
     )
 
     val SnappyControlSpring = spring<Float>(
-        dampingRatio = 0.78f,
-        stiffness = Spring.StiffnessMediumLow
+        dampingRatio = 0.86f,
+        stiffness = Spring.StiffnessMedium
     )
 
     val GentleSettleSpring = spring<Float>(

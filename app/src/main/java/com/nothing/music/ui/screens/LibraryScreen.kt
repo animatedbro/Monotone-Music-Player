@@ -358,8 +358,12 @@ fun LibraryScreen(
                                     contentPadding = PaddingValues(bottom = 160.dp),
                                     modifier = Modifier.fillMaxSize()
                                 ) {
-                                    itemsIndexed(sortedSongs, key = { _, s -> s.id }) { idx, song ->
-                                        val isSel = song.id in selectedIds
+                                    itemsIndexed(
+                                        items = sortedSongs,
+                                        key = { _, s -> s.id },
+                                        contentType = { _, _ -> "song" }
+                                    ) { idx, song ->
+                                        val isSel = selectionMode && song.id in selectedIds
                                         SongRow(
                                             song = song,
                                             isCurrent = currentSongId == song.id,
@@ -410,7 +414,7 @@ fun LibraryScreen(
                             val albumListState = rememberLazyListState()
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 LazyColumn(state = albumListState, contentPadding = PaddingValues(bottom = 160.dp)) {
-                                    itemsIndexed(albums, key = { _, (album, _) -> "album_$album" }) { _, (album, list) ->
+                                    itemsIndexed(albums, key = { _, (album, _) -> "album_$album" }, contentType = { _, _ -> "album" }) { _, (album, list) ->
                                         val pinKey = "ALBUM:$album"
                                         val pinned = pinnedItems.any { it.pinKey == pinKey }
                                         val yr = list.first().year.takeIf { it > 0 }?.let { " · $it" } ?: ""
@@ -452,7 +456,7 @@ fun LibraryScreen(
                             val artistListState = rememberLazyListState()
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 LazyColumn(state = artistListState, contentPadding = PaddingValues(bottom = 160.dp)) {
-                                    itemsIndexed(artists, key = { _, (artist, _) -> "artist_$artist" }) { _, (artist, list) ->
+                                    itemsIndexed(artists, key = { _, (artist, _) -> "artist_$artist" }, contentType = { _, _ -> "artist" }) { _, (artist, list) ->
                                         val pinKey = "ARTIST:$artist"
                                         val pinned = pinnedItems.any { it.pinKey == pinKey }
                                         GroupRow(
@@ -483,7 +487,7 @@ fun LibraryScreen(
                         "GENRES" -> {
                             val genres = remember(allSongs) { allSongs.groupBy { it.genre }.entries.sortedBy { it.key.lowercase() } }
                             LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(genres, key = { _, (genre, _) -> "genre_$genre" }) { _, (genre, list) ->
+                                itemsIndexed(genres, key = { _, (genre, _) -> "genre_$genre" }, contentType = { _, _ -> "genre" }) { _, (genre, list) ->
                                     GroupRow(
                                         title = genre,
                                         subtitle = "${list.size} TRACKS",
@@ -499,7 +503,7 @@ fun LibraryScreen(
                         "FOLDERS" -> {
                             val folders = remember(allSongs) { allSongs.groupBy { it.folderPath.ifBlank { "Root" } }.entries.sortedBy { it.key.lowercase() } }
                             LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(folders, key = { _, (folder, _) -> "folder_$folder" }) { _, (folder, list) ->
+                                itemsIndexed(folders, key = { _, (folder, _) -> "folder_$folder" }, contentType = { _, _ -> "folder" }) { _, (folder, list) ->
                                     val shortName = folder.substringAfterLast("/").ifBlank { folder }
                                     GroupRow(
                                         title = shortName,
@@ -577,15 +581,15 @@ fun AlphabetFastScroller(
     var activeLetter by remember { mutableStateOf<Char?>(null) }
     var barHeightPx by remember { mutableIntStateOf(1) }
 
-    // O(1) precomputed jump table for buttery-smooth zero-lag scrolling
+    // Single-pass O(N) precomputed jump table for instant zero-lag fast-scrolling
     val letterIndexMap = remember(itemKeys) {
         val map = HashMap<Char, Int>(28)
-        letters.forEach { ch ->
-            val target = itemKeys.indexOfFirst { key ->
-                val c = key.firstOrNull()?.uppercaseChar() ?: '#'
-                if (ch == '#') !c.isLetter() else c >= ch
+        for (i in itemKeys.indices) {
+            val raw = itemKeys[i].firstOrNull()?.uppercaseChar() ?: '#'
+            val ch = if (raw in 'A'..'Z') raw else '#'
+            if (!map.containsKey(ch)) {
+                map[ch] = i
             }
-            if (target >= 0) map[ch] = target
         }
         map
     }

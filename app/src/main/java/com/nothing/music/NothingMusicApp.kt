@@ -1,6 +1,11 @@
 package com.nothing.music
 
 import android.app.Application
+import android.graphics.Bitmap
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.nothing.music.data.artwork.ArtworkRepository
 import com.nothing.music.data.artwork.DeezerApi
 import com.nothing.music.data.backup.BackupManager
@@ -30,7 +35,7 @@ class AppContainer(app: Application) {
     val appUpdateManager = AppUpdateManager(app)
 }
 
-class NothingMusicApp : Application() {
+class NothingMusicApp : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
         private set
 
@@ -38,5 +43,26 @@ class NothingMusicApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         DailyMixWorker.scheduleMidnight(this)
+    }
+
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.30)
+                    .strongReferencesEnabled(true)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(128L * 1024L * 1024L)
+                    .build()
+            }
+            .bitmapConfig(Bitmap.Config.RGB_565)
+            .allowHardware(true)
+            .crossfade(false)
+            .respectCacheHeaders(false)
+            .build()
     }
 }

@@ -80,7 +80,7 @@ fun SongRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (selected) colors.surfaceElevated else colors.background)
+            .then(if (selected) Modifier.background(colors.surfaceElevated) else Modifier)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -137,7 +137,7 @@ fun SongRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${song.artist} · ${formatDuration(song.durationMs)}",
+                text = remember(song.id, song.artist, song.durationMs) { "${song.artist} · ${formatDuration(song.durationMs)}" },
                 fontFamily = SpaceMonoFont,
                 fontSize = 11.sp,
                 color = colors.textSecondary,
@@ -164,8 +164,8 @@ fun SongRow(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            DropdownMenu(
-                expanded = menuExpanded,
+            if (menuExpanded) DropdownMenu(
+                expanded = true,
                 onDismissRequest = { menuExpanded = false },
                 modifier = Modifier
                     .background(colors.surfaceElevated)

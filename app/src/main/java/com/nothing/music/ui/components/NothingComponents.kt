@@ -499,6 +499,9 @@ fun DottedLoadingIndicator(modifier: Modifier = Modifier) {
     }
 }
 
+private val SharedGrayscaleColorFilter: ColorFilter =
+    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
 @Composable
 fun MonochromeArtwork(
     albumId: Long,
@@ -512,40 +515,41 @@ fun MonochromeArtwork(
 ) {
     val colors = LocalNothingColors.current
     val context = LocalContext.current
-    var primaryFailed by remember(customUri, albumId) { mutableStateOf(false) }
-    val artUri = remember(customUri, fallbackUri, albumId, primaryFailed) {
+    val isThumb = thumbnailSizePx > 0
+    val artUri = remember(customUri, fallbackUri, albumId) {
         when {
-            !customUri.isNullOrBlank() -> Uri.parse(customUri)
-            albumId > 0L && !primaryFailed -> Uri.parse("content://media/external/audio/albumart/$albumId")
-            !fallbackUri.isNullOrBlank() -> Uri.parse(fallbackUri)
+            !customUri.isNullOrBlank() -> customUri
+            albumId > 0L -> "content://media/external/audio/albumart/$albumId"
+            !fallbackUri.isNullOrBlank() -> fallbackUri
             else -> null
         }
     }
-    var imageLoaded by remember(artUri) { mutableStateOf(false) }
-
-    val colorFilter = remember(grayscale) {
-        if (grayscale) {
-            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-        } else null
-    }
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val colorFilter = if (grayscale) SharedGrayscaleColorFilter else null
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(cornerRadius))
+            .clip(shape)
             .background(colors.surfaceElevated)
-            .border(1.dp, colors.border, RoundedCornerShape(cornerRadius)),
+            .then(
+                if (cornerRadius > 0.dp) Modifier.border(0.75.dp, colors.border, shape)
+                else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
-        if (artUri == null || !imageLoaded) {
-            DotMatrixPatternCover(seed = seed, modifier = Modifier.fillMaxSize())
-        }
-        if (artUri != null) {
+        if (artUri == null) {
+            if (!isThumb) {
+                DotMatrixPatternCover(seed = seed, modifier = Modifier.fillMaxSize())
+            }
+        } else {
             val req = remember(artUri, thumbnailSizePx) {
                 ImageRequest.Builder(context)
                     .data(artUri)
                     .apply {
                         if (thumbnailSizePx > 0) {
                             size(thumbnailSizePx)
+                            memoryCacheKey("thumb_${artUri}_$thumbnailSizePx")
+                            diskCacheKey("thumb_${artUri}_$thumbnailSizePx")
                             crossfade(false)
                         } else {
                             crossfade(true)
@@ -558,8 +562,6 @@ fun MonochromeArtwork(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = colorFilter,
-                onSuccess = { imageLoaded = true },
-                onError = { imageLoaded = false; primaryFailed = true },
                 modifier = Modifier.fillMaxSize()
             )
         }
