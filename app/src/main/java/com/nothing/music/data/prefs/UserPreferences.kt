@@ -18,8 +18,9 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
-enum class NowPlayingStyle { DEFAULT, IMMERSIVE }
+enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT }
 enum class AlbumScreenStyle { DEFAULT, IMMERSIVE }
+enum class LyricsStyle { DEFAULT, AMBIENT }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class AutoMixLength { SHORT, AUTO, LONG }
@@ -31,6 +32,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.DEFAULT,
     val albumScreenStyle: AlbumScreenStyle = AlbumScreenStyle.DEFAULT,
+    val lyricsStyle: LyricsStyle = LyricsStyle.DEFAULT,
     val dynamicColor: Boolean = false,
     val grayscaleArtwork: Boolean = true,
     val autoFetchArtistArt: Boolean = true,
@@ -79,6 +81,7 @@ class UserPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
         val ALBUM_SCREEN_STYLE = stringPreferencesKey("album_screen_style")
+        val LYRICS_STYLE = stringPreferencesKey("lyrics_style")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
         val AUTO_FETCH_ARTIST_ART = booleanPreferencesKey("auto_fetch_artist_art")
@@ -128,6 +131,7 @@ class UserPreferences(private val context: Context) {
         val hInt = prefs[Keys.HAPTIC_INTENSITY]?.let { runCatching { HapticIntensity.valueOf(it) }.getOrNull() } ?: HapticIntensity.MEDIUM
         val npStyle = prefs[Keys.NOW_PLAYING_STYLE]?.let { runCatching { NowPlayingStyle.valueOf(it) }.getOrNull() } ?: NowPlayingStyle.DEFAULT
         val albumStyle = prefs[Keys.ALBUM_SCREEN_STYLE]?.let { runCatching { AlbumScreenStyle.valueOf(it) }.getOrNull() } ?: AlbumScreenStyle.DEFAULT
+        val lyricsStyle = prefs[Keys.LYRICS_STYLE]?.let { runCatching { LyricsStyle.valueOf(it) }.getOrNull() } ?: LyricsStyle.DEFAULT
         val tabs = prefs[Keys.LIBRARY_TABS]?.split(",")?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
             ?: listOf("SONGS", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS")
         val eqBands = prefs[Keys.EQ_BANDS]?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 5 }
@@ -136,6 +140,7 @@ class UserPreferences(private val context: Context) {
             themeMode = theme,
             nowPlayingStyle = npStyle,
             albumScreenStyle = albumStyle,
+            lyricsStyle = lyricsStyle,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
             autoFetchArtistArt = prefs[Keys.AUTO_FETCH_ARTIST_ART] ?: true,
@@ -196,6 +201,7 @@ class UserPreferences(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) { context.dataStore.edit { it[Keys.THEME_MODE] = mode.name } }
     suspend fun setNowPlayingStyle(style: NowPlayingStyle) { context.dataStore.edit { it[Keys.NOW_PLAYING_STYLE] = style.name } }
     suspend fun setAlbumScreenStyle(style: AlbumScreenStyle) { context.dataStore.edit { it[Keys.ALBUM_SCREEN_STYLE] = style.name } }
+    suspend fun setLyricsStyle(style: LyricsStyle) { context.dataStore.edit { it[Keys.LYRICS_STYLE] = style.name } }
     suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
     suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }
     suspend fun setAutoFetchArtistArt(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_FETCH_ARTIST_ART] = v } }

@@ -23,6 +23,7 @@ import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
 import com.nothing.music.data.prefs.AlbumScreenStyle
+import com.nothing.music.data.prefs.LyricsStyle
 import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
@@ -68,6 +69,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val currentSongId: StateFlow<Long?> = playbackState
         .map { it.currentSong?.id }
         .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val currentSongFlow: StateFlow<SongEntity?> = playbackState
+        .map { it.currentSong }
+        .distinctUntilChanged { old, new -> old?.id == new?.id && old?.isFavorite == new?.isFavorite }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val isPlayingFlow: StateFlow<Boolean> = playbackState
@@ -487,6 +493,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAlbumScreenStyle(style: AlbumScreenStyle) = viewModelScope.launch {
         c.preferences.setAlbumScreenStyle(style)
         showMessage("ALBUM SCREEN: ${style.name}")
+    }
+    fun setLyricsStyle(style: LyricsStyle) = viewModelScope.launch {
+        c.preferences.setLyricsStyle(style)
+        showMessage("LYRICS STYLE: ${style.name}")
     }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }

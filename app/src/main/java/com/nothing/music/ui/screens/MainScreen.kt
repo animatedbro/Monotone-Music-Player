@@ -99,7 +99,8 @@ fun MainScreen(
     onRouteHandled: () -> Unit = {}
 ) {
     val colors = LocalNothingColors.current
-    val playback by vm.playbackState.collectAsState()
+    val currentSong by vm.currentSongFlow.collectAsState()
+    val isPlaying by vm.isPlayingFlow.collectAsState()
     val settings by vm.settings.collectAsState()
     val statusMessage by vm.statusMessage.collectAsState()
     val tap = rememberTapFeedback(settings.hapticsEnabled, settings.clickSoundEnabled)
@@ -216,8 +217,8 @@ fun MainScreen(
                         ArtistPageScreen(
                             artistName = aName,
                             songs = artistSongs,
-                            currentSongId = playback.currentSong?.id,
-                            isPlaying = playback.isPlaying,
+                            currentSongId = currentSong?.id,
+                            isPlaying = isPlaying,
                             grayscale = settings.grayscaleArtwork,
                             isPinned = false,
                             dynamicColor = settings.dynamicColor,
@@ -298,7 +299,7 @@ fun MainScreen(
                                     .navigationBarsPadding()
                             ) {
                                 // Persistent Mini Player
-                                playback.currentSong?.let { song ->
+                                currentSong?.let { song ->
                                     val miniDragX = remember { Animatable(0f) }
                                     NothingHairlineDivider()
                                     Row(
@@ -370,7 +371,7 @@ fun MainScreen(
                                         ) { targetSong ->
                                             Column {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    if (playback.isPlaying) {
+                                                    if (isPlaying) {
                                                         Box(
                                                             modifier = Modifier
                                                                 .padding(end = 6.dp)
@@ -401,7 +402,7 @@ fun MainScreen(
                                         }
                                         IconButton(onClick = { tap(); vm.togglePlayPause() }) {
                                             Icon(
-                                                imageVector = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                                 contentDescription = "Play/Pause",
                                                 tint = colors.textPrimary
                                             )

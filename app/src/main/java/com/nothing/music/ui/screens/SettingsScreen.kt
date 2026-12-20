@@ -51,6 +51,7 @@ import com.nothing.music.data.prefs.HapticMode
 import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
 import com.nothing.music.data.prefs.AlbumScreenStyle
+import com.nothing.music.data.prefs.LyricsStyle
 import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
@@ -76,7 +77,6 @@ fun SettingsScreen(
     val colors = LocalNothingColors.current
     val context = LocalContext.current
     val settings by vm.settings.collectAsState()
-    val playback by vm.playbackState.collectAsState()
     val allSongs by vm.allSongs.collectAsState()
     val analyzedCount by vm.analyzedSongCount.collectAsState()
     val bulkProgress by vm.bulkLyricsProgress.collectAsState()
@@ -130,7 +130,7 @@ fun SettingsScreen(
                     Text("NOW PLAYING STYLE", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     NothingSegmentedControl(
-                        items = listOf("DEFAULT", "IMMERSIVE"),
+                        items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT"),
                         selectedIndex = settings.nowPlayingStyle.ordinal,
                         onSelect = { vm.setNowPlayingStyle(NowPlayingStyle.entries[it]) }
                     )
@@ -141,6 +141,14 @@ fun SettingsScreen(
                         items = listOf("DEFAULT", "IMMERSIVE"),
                         selectedIndex = settings.albumScreenStyle.ordinal,
                         onSelect = { vm.setAlbumScreenStyle(AlbumScreenStyle.entries[it]) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text("LYRICS SCREEN STYLE", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
+                    Spacer(Modifier.height(6.dp))
+                    NothingSegmentedControl(
+                        items = listOf("DEFAULT", "AMBIENT"),
+                        selectedIndex = settings.lyricsStyle.ordinal,
+                        onSelect = { vm.setLyricsStyle(LyricsStyle.entries[it]) }
                     )
                     Spacer(Modifier.height(10.dp))
                     ToggleRow("DYNAMIC COLOR (MATERIAL YOU)", settings.dynamicColor) { vm.setDynamicColor(it) }
@@ -494,6 +502,7 @@ fun SettingsScreen(
     }
 
     if (showEq) {
+        val playback by vm.playbackState.collectAsState()
         EqualizerSheet(vm = vm, initialEnabled = settings.eqEnabled, initialBands = settings.eqBands, audioSessionId = playback.audioSessionId, onDismiss = { showEq = false })
     }
 }

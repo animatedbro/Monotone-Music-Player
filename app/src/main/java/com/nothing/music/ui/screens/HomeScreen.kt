@@ -63,7 +63,8 @@ fun HomeScreen(
 ) {
     val colors = LocalNothingColors.current
     val settings by vm.settings.collectAsState()
-    val playback by vm.playbackState.collectAsState()
+    val currentSong by vm.currentSongFlow.collectAsState()
+    val isPlaying by vm.isPlayingFlow.collectAsState()
     val mixes by vm.dailyMixes.collectAsState()
     val recent by vm.recentlyPlayed.collectAsState()
     val mostPlayed by vm.mostPlayed.collectAsState()
@@ -133,7 +134,7 @@ fun HomeScreen(
             }
 
             // Continue Listening Card
-            playback.currentSong?.let { current ->
+            currentSong?.let { current ->
                 item {
                     Spacer(Modifier.height(16.dp))
                     Text(
@@ -172,14 +173,7 @@ fun HomeScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = "${current.artist} · ${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
-                                    fontFamily = SpaceMonoFont,
-                                    fontSize = 11.sp,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                HomeContinueSubtitle(vm = vm, artist = current.artist)
                             }
                             IconButton(
                                 onClick = { vm.togglePlayPause() },
@@ -189,7 +183,7 @@ fun HomeScreen(
                                     .background(colors.invertedBg)
                             ) {
                                 Icon(
-                                    imageVector = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = "Play/Pause",
                                     tint = colors.invertedText
                                 )
@@ -378,4 +372,18 @@ private fun HorizontalSongSection(
             }
         }
     }
+}
+
+@Composable
+private fun HomeContinueSubtitle(vm: MainViewModel, artist: String) {
+    val colors = LocalNothingColors.current
+    val playback by vm.playbackState.collectAsState()
+    Text(
+        text = "$artist · ${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
+        fontFamily = SpaceMonoFont,
+        fontSize = 11.sp,
+        color = colors.textSecondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }

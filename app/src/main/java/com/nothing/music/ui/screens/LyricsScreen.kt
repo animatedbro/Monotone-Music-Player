@@ -88,6 +88,21 @@ import com.nothing.music.ui.components.DottedSeekBar
 import com.nothing.music.ui.components.NothingHairlineDivider
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.SpaceMonoFont
+import com.nothing.music.ui.theme.rememberNowPlayingTones
+import com.nothing.music.ui.components.formatDuration
+import com.nothing.music.ui.components.MonochromeArtwork
+import com.nothing.music.data.prefs.LyricsStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -140,13 +155,288 @@ fun LyricsScreen(
         }
     }
 
+    val isAmbientLyrics = settings.lyricsStyle == LyricsStyle.AMBIENT
+    val (rawLyTop, rawLyBottom) = rememberNowPlayingTones(song?.albumId ?: 0L)
+    var showAmbientMenu by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(
+                if (isAmbientLyrics) Brush.verticalGradient(listOf(rawLyTop, rawLyBottom))
+                else Brush.verticalGradient(listOf(Color.Black, Color.Black))
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        if (isAmbientLyrics && !showStudio) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header: small album art + title/artist + circular frosted MoreVert menu
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MonochromeArtwork(
+                        albumId = song?.albumId ?: 0L,
+                        grayscale = settings.grayscaleArtwork,
+                        seed = (song?.id ?: 0L).toInt(),
+                        thumbnailSizePx = 144,
+                        cornerRadius = 8.dp,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = song?.title ?: "LYRICS",
+                            fontFamily = SpaceMonoFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = song?.artist ?: "",
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .clickable { showAmbientMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                        DropdownMenu(
+                            expanded = showAmbientMenu,
+                            onDismissRequest = { showAmbientMenu = false },
+                            modifier = Modifier.background(Color(0xFF141414)).border(1.dp, Color(0xFF333333))
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("TEXT SIZE (${settings.lyricsFontSizeSp.toInt()}SP)", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = {
+                                    val nextSize = if (settings.lyricsFontSizeSp >= 30f) 18f else settings.lyricsFontSizeSp + 4f
+                                    vm.setLyricsFontSize(nextSize)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SEARCH LRCLIB", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                onClick = { showAmbientMenu = false; showSearchDialog = true }
+                            )
+                            if (song != null) {
+                                DropdownMenuItem(
+                                    text = { Text("EDIT LYRICS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                    onClick = { showAmbientMenu = false; showEditOptionsDialog = true }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("CLOSE LYRICS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color(0xFFBDBDBD)) },
+                                onClick = { showAmbientMenu = false; onClose() }
+                            )
+                        }
+                    }
+                }
+
+                // Ambient Lyrics Body
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        fetching -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { DottedLoadingIndicator() }
+                        }
+                        syncedLines.isNotEmpty() -> {
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 72.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                itemsIndexed(syncedLines, key = { idx, line -> "amb_${idx}_${line.timeMs}" }) { idx, line ->
+                                    val isActive = idx == activeIdx
+                                    val dist = abs(idx - activeIdx)
+                                    val targetAlpha = when {
+                                        isActive -> 1.0f
+                                        dist == 1 -> 0.50f
+                                        dist == 2 -> 0.28f
+                                        else -> 0.14f
+                                    }
+                                    val animatedAlpha by animateFloatAsState(
+                                        targetValue = targetAlpha,
+                                        animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(220),
+                                        label = "ambLyricAlpha"
+                                    )
+                                    val animatedScale by animateFloatAsState(
+                                        targetValue = if (isActive && !reducedMotion) 1.04f else 1.0f,
+                                        animationSpec = if (reducedMotion) tween(0) else NothingMotion.SnappyControlSpring,
+                                        label = "ambLyricScale"
+                                    )
+                                    val sizeSp = settings.lyricsFontSizeSp
+                                    val roman = remember(line.text, settings.showPronunciation) {
+                                        if (settings.showPronunciation) PronunciationHelper.romanize(line.text) else null
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .graphicsLayer {
+                                                alpha = animatedAlpha
+                                                scaleX = animatedScale
+                                                scaleY = animatedScale
+                                                transformOrigin = TransformOrigin(0f, 0.5f)
+                                            }
+                                            .clickable {
+                                                vm.seekTo(line.timeMs)
+                                                autoScroll = true
+                                            }
+                                    ) {
+                                        Text(
+                                            text = line.text,
+                                            fontFamily = SpaceMonoFont,
+                                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = sizeSp.sp,
+                                            lineHeight = (sizeSp * 1.25f).sp,
+                                            color = Color.White
+                                        )
+                                        if (roman != null) {
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = roman,
+                                                fontFamily = SpaceMonoFont,
+                                                fontSize = (sizeSp * 0.52f).coerceAtLeast(11f).sp,
+                                                color = Color.White.copy(alpha = 0.78f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        !lyricsEntity?.plainLyrics.isNullOrBlank() -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                            ) {
+                                Text(
+                                    text = lyricsEntity?.plainLyrics ?: "",
+                                    fontFamily = SpaceMonoFont,
+                                    fontSize = (settings.lyricsFontSizeSp - 2f).coerceAtLeast(14f).sp,
+                                    lineHeight = 28.sp,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                        else -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(32.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("NO LYRICS FOUND", fontFamily = SpaceMonoFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
+                                Spacer(Modifier.height(16.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { fetching = true; vm.fetchLyricsForCurrent { fetching = false } }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text("FETCH", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
+                                    }
+                                    OutlinedButton(onClick = { showSearchDialog = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text("SEARCH", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
+                                    }
+                                    OutlinedButton(onClick = { showStudio = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text("STUDIO", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White, maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Controls matching second screenshot
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 10.dp)
+                ) {
+                    IconButton(onClick = { vm.setShowPronunciation(!settings.showPronunciation) }) {
+                        Icon(
+                            Icons.Default.Translate,
+                            contentDescription = "Pronunciation",
+                            tint = if (settings.showPronunciation) Color.White else Color.White.copy(alpha = 0.6f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Slider(
+                        value = if (playback.durationMs > 0L) (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
+                        onValueChange = { frac -> vm.seekTo((frac * playback.durationMs).toLong()) },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.Transparent,
+                            activeTrackColor = Color.White.copy(alpha = 0.90f),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(18.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(formatDuration(playback.positionMs), fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
+                        if (settings.spatialAudioEnabled) {
+                            Text(
+                                if (playback.isSpatialAudioHardwareSupported) "SPATIAL // ATMOS" else "SPATIAL",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 10.sp,
+                                color = Color.White.copy(alpha = 0.65f)
+                            )
+                        }
+                        val rem = (playback.durationMs - playback.positionMs).coerceAtLeast(0L)
+                        Text("-${formatDuration(rem)}", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { vm.previous() }, modifier = Modifier.size(52.dp)) {
+                            Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        IconButton(onClick = { vm.togglePlayPause() }, modifier = Modifier.size(58.dp)) {
+                            Icon(
+                                imageVector = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = "Play/Pause",
+                                tint = Color.White,
+                                modifier = Modifier.size(42.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        IconButton(onClick = { vm.next() }, modifier = Modifier.size(52.dp)) {
+                            Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(34.dp))
+                        }
+                    }
+                    // Bottom-left white pill Lyrics button to close back to Now Playing
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp, bottom = 4.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                            .clickable(onClick = onClose)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.FormatQuote, contentDescription = "Close Lyrics", tint = Color.Black, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        } else {
+
         if (settings.showCanvasVisuals) {
             CanvasLoopVisual(isPlaying = playback.isPlaying, bpm = currentBpm, modifier = Modifier.fillMaxSize().nestedScroll(userScrollDetector))
         }
@@ -446,6 +736,7 @@ fun LyricsScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
         }
     }
 

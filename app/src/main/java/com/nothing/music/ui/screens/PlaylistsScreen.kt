@@ -86,7 +86,8 @@ fun PlaylistsScreen(vm: MainViewModel) {
     val recentlyPlayed by vm.recentlyPlayed.collectAsState()
     val allSongs by vm.allSongs.collectAsState()
     val settings by vm.settings.collectAsState()
-    val playback by vm.playbackState.collectAsState()
+    val currentSongId by vm.currentSongId.collectAsState()
+    val isPlaying by vm.isPlayingFlow.collectAsState()
 
     var openPlaylistId by remember { mutableStateOf<Long?>(null) }
     var openBuiltIn by remember { mutableStateOf<String?>(null) }
@@ -113,8 +114,8 @@ fun PlaylistsScreen(vm: MainViewModel) {
                     title = "FAVORITES",
                     subtitle = "${favorites.size} TRACKS",
                     songs = favorites,
-                    currentSongId = playback.currentSong?.id,
-                    isPlaying = playback.isPlaying,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
                     onBack = { openBuiltIn = null },
                     onPlayAll = { vm.playSongs(favorites, 0) },
@@ -133,8 +134,8 @@ fun PlaylistsScreen(vm: MainViewModel) {
                     title = "RECENTLY PLAYED",
                     subtitle = "${recentlyPlayed.size} TRACKS",
                     songs = recentlyPlayed,
-                    currentSongId = playback.currentSong?.id,
-                    isPlaying = playback.isPlaying,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
                     grayscale = settings.grayscaleArtwork,
                     onBack = { openBuiltIn = null },
                     onPlayAll = { vm.playSongs(recentlyPlayed, 0) },
@@ -154,7 +155,7 @@ fun PlaylistsScreen(vm: MainViewModel) {
                     vm = vm,
                     allSongs = allSongs,
                     grayscale = settings.grayscaleArtwork,
-                    currentSongId = playback.currentSong?.id,
+                    currentSongId = currentSongId,
                     onBack = { openPlaylistId = null }
                 )
             }
