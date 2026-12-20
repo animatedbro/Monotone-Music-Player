@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.ListeningEventEntity
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.domain.ShareCardRenderer
-import com.nothing.music.domain.StatsSummary
+import com.nothing.music.domain.MonthlyStatsSummary
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.NothingMotion
@@ -274,7 +274,7 @@ fun MonotoneRecapScreen(
     year: Int,
     events: List<ListeningEventEntity>,
     allSongs: List<SongEntity>,
-    summary: StatsSummary,
+    summary: MonthlyStatsSummary,
     grayscale: Boolean,
     onPlayTopSongs: (List<SongEntity>) -> Unit,
     onClose: () -> Unit

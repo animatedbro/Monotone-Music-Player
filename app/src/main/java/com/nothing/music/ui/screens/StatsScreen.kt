@@ -63,6 +63,7 @@ import com.nothing.music.ui.components.NothingOutlinedCard
 import com.nothing.music.ui.components.NothingSegmentedControl
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
+import com.nothing.music.ui.theme.NothingRed
 import com.nothing.music.ui.theme.SpaceMonoFont
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -204,7 +205,7 @@ fun StatsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(colors.accent)
+                        .background(NothingRed)
                         .clickable { showRecap = true }
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
