@@ -741,7 +741,7 @@ fun GroupSongsDetailView(
         return
     }
     val colors = LocalNothingColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1130,16 +1130,7 @@ private fun AmbientAlbumDetailView(
         animationSpec = tween(420),
         label = "ambientAlbumBgTop"
     )
-    val bgBottom by animateColorAsState(
-        targetValue = Color(
-            red = (rawAmbient.red * 0.84f).coerceIn(0f, 1f),
-            green = (rawAmbient.green * 0.84f).coerceIn(0f, 1f),
-            blue = (rawAmbient.blue * 0.84f).coerceIn(0f, 1f),
-            alpha = 1f
-        ),
-        animationSpec = tween(420),
-        label = "ambientAlbumBgBottom"
-    )
+    val bgBottom = bgTop
 
     val listState = rememberLazyListState()
     val headerCollapsed by remember {
@@ -1186,7 +1177,7 @@ private fun AmbientAlbumDetailView(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 160.dp)
+            contentPadding = PaddingValues(bottom = 188.dp)
         ) {
             item(key = "ambient_hero") {
                 Box(
@@ -1211,10 +1202,10 @@ private fun AmbientAlbumDetailView(
                             .background(
                                 Brush.verticalGradient(
                                     colorStops = arrayOf(
-                                        0.0f to Color.Black.copy(alpha = 0.28f),
-                                        0.36f to Color.Transparent,
-                                        0.70f to bgTop.copy(alpha = 0.78f),
-                                        0.92f to bgTop.copy(alpha = 0.96f),
+                                        0.0f to Color.Black.copy(alpha = 0.24f),
+                                        0.32f to Color.Transparent,
+                                        0.62f to bgTop.copy(alpha = 0.65f),
+                                        0.84f to bgTop.copy(alpha = 0.95f),
                                         1.0f to bgTop
                                     )
                                 )
@@ -1248,23 +1239,28 @@ private fun AmbientAlbumDetailView(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            metaLine,
-                            fontFamily = SpaceMonoFont,
-                            fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.72f),
-                            maxLines = 1
-                        )
                     }
                 }
+            }
+
+            item(key = "ambient_meta") {
+                Text(
+                    metaLine,
+                    fontSize = 12.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, bottom = 14.dp)
+                )
             }
 
             item(key = "ambient_actions") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 22.dp),
+                        .padding(top = 4.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1447,8 +1443,9 @@ private fun AmbientAlbumDetailView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(bgTop.copy(alpha = collapsedAlpha * 0.90f))
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .background(bgTop.copy(alpha = collapsedAlpha * 0.92f))
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(

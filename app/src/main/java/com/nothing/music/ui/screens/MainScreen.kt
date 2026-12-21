@@ -280,6 +280,7 @@ fun MainScreen(
                 else -> {
                     Scaffold(
                         containerColor = colors.background,
+                        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
                         snackbarHost = {
                             SnackbarHost(snackbarHostState) { data ->
                                 Box(
@@ -304,7 +305,7 @@ fun MainScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(colors.background)
+                                    .background(Color.Transparent)
                                     .navigationBarsPadding()
                             ) {
                                 // Persistent Mini Player
@@ -315,8 +316,8 @@ fun MainScreen(
                                             .fillMaxWidth()
                                             .padding(horizontal = 14.dp, vertical = 6.dp)
                                             .clip(RoundedCornerShape(36.dp))
-                                            .background(Color(0xFF18181D))
-                                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(36.dp))
+                                            .background(Color(0xFF1A1A1F))
+                                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(36.dp))
                                             .pointerInput(Unit) {
                                                 detectVerticalDragGestures { _, dragAmount ->
                                                     if (dragAmount < -20f) showNowPlaying = true
@@ -460,7 +461,6 @@ fun MainScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = innerPadding.calculateTopPadding())
                         ) {
                             val tabStateHolder = rememberSaveableStateHolder()
                             AnimatedContent(

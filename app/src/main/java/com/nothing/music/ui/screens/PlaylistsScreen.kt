@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -181,7 +182,7 @@ fun PlaylistsScreen(vm: MainViewModel) {
                 var draggingIdx by remember { mutableIntStateOf(-1) }
                 var dragY by remember { mutableFloatStateOf(0f) }
 
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -808,7 +809,8 @@ private fun PlaylistDetailPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(bgBase.copy(alpha = collapsedBgAlpha * 0.94f))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(

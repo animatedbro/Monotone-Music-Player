@@ -165,8 +165,8 @@ private suspend fun extractAmbientAlbumTone(context: Context, albumId: Long): Co
             val normHue = (avgAngle + 360f) % 360f
             val avgSat = satSum[bestBin] / bw
 
-            val finalSat = avgSat.coerceIn(0.48f, 0.68f)
-            val finalVal = 0.44f
+            val finalSat = avgSat.coerceIn(0.54f, 0.72f)
+            val finalVal = 0.48f
             Color(android.graphics.Color.HSVToColor(floatArrayOf(normHue, finalSat, finalVal)))
         }.getOrNull()
     }
