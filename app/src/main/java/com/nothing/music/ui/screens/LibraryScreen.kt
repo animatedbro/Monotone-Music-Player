@@ -1,5 +1,15 @@
 package com.nothing.music.ui.screens
 
+import androidx.activity.compose.BackHandler
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -121,6 +131,8 @@ fun LibraryScreen(
 
     var groupDetail by remember { mutableStateOf<GroupDetail?>(null) }
     var openArtistName by remember { mutableStateOf<String?>(null) }
+    var openGenreDetail by remember { mutableStateOf<GenreCardItem?>(null) }
+    var lastGenreDetail by remember { mutableStateOf<GenreCardItem?>(null) }
     val selectedIds = remember { mutableStateListOf<Long>() }
     val selectionMode = selectedIds.isNotEmpty()
 
@@ -496,19 +508,14 @@ fun LibraryScreen(
                         }
 
                         "GENRES" -> {
-                            val genres = remember(allSongs) { allSongs.groupBy { it.genre }.entries.sortedBy { it.key.lowercase() } }
-                            LazyColumn(contentPadding = PaddingValues(bottom = 160.dp)) {
-                                itemsIndexed(genres, key = { _, (genre, _) -> "genre_$genre" }, contentType = { _, _ -> "genre" }) { _, (genre, list) ->
-                                    GroupRow(
-                                        title = genre,
-                                        subtitle = "${list.size} TRACKS",
-                                        albumId = 0L,
-                                        grayscale = settings.grayscaleArtwork,
-                                        onClick = { groupDetail = GroupDetail(genre, "${list.size} TRACKS", list) }
-                                    )
-                                    NothingHairlineDivider()
+                            val genres = remember(allSongs) { buildGenreItems(allSongs) }
+                            GenreCardGrid(
+                                genres = genres,
+                                onGenreClick = { item ->
+                                    lastGenreDetail = item
+                                    openGenreDetail = item
                                 }
-                            }
+                            )
                         }
 
                         "FOLDERS" -> {
@@ -529,6 +536,38 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Smooth container-transform expand/collapse overlay for GenreDetailScreen
+        AnimatedVisibility(
+            visible = openGenreDetail != null,
+            enter = scaleIn(
+                initialScale = 0.88f,
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            ) + fadeIn(tween(220)),
+            exit = scaleOut(
+                targetScale = 0.88f,
+                animationSpec = tween(200, easing = FastOutSlowInEasing)
+            ) + fadeOut(tween(180))
+        ) {
+            BackHandler(enabled = openGenreDetail != null) { openGenreDetail = null }
+            val activeGenre = openGenreDetail ?: lastGenreDetail
+            if (activeGenre != null) {
+                GenreDetailScreen(
+                    item = activeGenre,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    onBack = { openGenreDetail = null },
+                    onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
+                    onShuffle = { vm.playSongs(activeGenre.songs, 0, shuffle = true) },
+                    onSongClick = { idx -> vm.playSongs(activeGenre.songs, idx) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTargetSongs = listOf(it) },
+                    onEditTags = { tagEditSongs = listOf(it) }
+                )
             }
         }
     }
