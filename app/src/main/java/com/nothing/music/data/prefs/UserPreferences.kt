@@ -19,7 +19,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
 enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT }
-enum class AlbumScreenStyle { DEFAULT, IMMERSIVE }
+enum class AlbumScreenStyle { DEFAULT, IMMERSIVE, AMBIENT }
 enum class LyricsStyle { DEFAULT, AMBIENT }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }

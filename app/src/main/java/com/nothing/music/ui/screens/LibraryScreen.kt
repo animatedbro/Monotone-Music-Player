@@ -84,6 +84,16 @@ import com.nothing.music.ui.components.NothingOutlinedCard
 import com.nothing.music.ui.components.NothingSegmentedControl
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nothing.music.ui.theme.rememberNowPlayingTones
 import com.nothing.music.ui.theme.SpaceMonoFont
 import kotlinx.coroutines.launch
 
@@ -690,6 +700,25 @@ fun GroupSongsDetailView(
     onAddToPlaylist: (SongEntity) -> Unit,
     onEditTags: (SongEntity) -> Unit
 ) {
+    if (isAlbum && albumStyle == AlbumScreenStyle.AMBIENT) {
+        AmbientAlbumDetailView(
+            title = title,
+            songs = songs,
+            currentSongId = currentSongId,
+            isPlaying = isPlaying,
+            grayscale = grayscale,
+            onBack = onBack,
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            onSongClick = onSongClick,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            onToggleFavorite = onToggleFavorite,
+            onAddToPlaylist = onAddToPlaylist,
+            onEditTags = onEditTags
+        )
+        return
+    }
     if (isAlbum && albumStyle == AlbumScreenStyle.IMMERSIVE) {
         ImmersiveAlbumDetailView(
             title = title,
@@ -1058,6 +1087,376 @@ private fun ImmersiveAlbumDetailView(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun AmbientAlbumDetailView(
+    title: String,
+    songs: List<SongEntity>,
+    currentSongId: Long?,
+    isPlaying: Boolean,
+    grayscale: Boolean,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onSongClick: (Int) -> Unit,
+    onPlayNext: (SongEntity) -> Unit,
+    onAddToQueue: (SongEntity) -> Unit,
+    onToggleFavorite: (SongEntity) -> Unit,
+    onAddToPlaylist: (SongEntity) -> Unit,
+    onEditTags: (SongEntity) -> Unit
+) {
+    val firstSong = songs.firstOrNull()
+    val albumId = firstSong?.albumId ?: 0L
+    val artistName = firstSong?.artist?.ifBlank { "Unknown Artist" } ?: "Unknown Artist"
+    val year = firstSong?.year?.takeIf { it > 0 }?.toString()
+    val totalMin = remember(songs) { (songs.sumOf { it.durationMs } / 60_000L).toInt() }
+    val releaseType = if (songs.size <= 6) "EP" else "Album"
+    val metaLine = listOfNotNull(
+        releaseType,
+        year,
+        "${songs.size} ${if (songs.size == 1) "track" else "tracks"}",
+        if (totalMin > 0) "$totalMin min" else null
+    ).joinToString(" · ")
+
+    val (tonePrimary, toneSecondary) = rememberNowPlayingTones(albumId)
+    val bgTop by animateColorAsState(
+        targetValue = tonePrimary,
+        animationSpec = tween(420),
+        label = "ambientAlbumBgTop"
+    )
+    val bgBottom by animateColorAsState(
+        targetValue = toneSecondary,
+        animationSpec = tween(420),
+        label = "ambientAlbumBgBottom"
+    )
+
+    val listState = rememberLazyListState()
+    val headerCollapsed by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 360
+        }
+    }
+    val heroParallax by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset * 0.35f else 220f
+        }
+    }
+    val heroAlpha by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex == 0) {
+                (1f - (listState.firstVisibleItemScrollOffset / 520f)).coerceIn(0f, 1f)
+            } else 0f
+        }
+    }
+    val isAlbumPlaying = remember(songs, currentSongId, isPlaying) {
+        isPlaying && currentSongId != null && songs.any { it.id == currentSongId }
+    }
+    val isFav = firstSong?.isFavorite == true
+    val playCorner by animateDpAsState(
+        targetValue = if (isAlbumPlaying) 34.dp else 20.dp,
+        animationSpec = tween(260),
+        label = "playMorphCorner"
+    )
+    val collapsedAlpha by animateFloatAsState(
+        targetValue = if (headerCollapsed) 1f else 0f,
+        animationSpec = tween(220),
+        label = "collapsedHeaderAlpha"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(bgTop, bgBottom, bgBottom)
+                )
+            )
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 160.dp)
+        ) {
+            item(key = "ambient_hero") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(350.dp)
+                        .graphicsLayer {
+                            translationY = -heroParallax
+                            alpha = heroAlpha
+                        }
+                ) {
+                    MonochromeArtwork(
+                        albumId = albumId,
+                        grayscale = grayscale,
+                        cornerRadius = 0.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    // Multi-stop vertical gradient fade into dominant album color
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Black.copy(alpha = 0.25f),
+                                        0.42f to Color.Transparent,
+                                        0.78f to bgTop.copy(alpha = 0.80f),
+                                        1.0f to bgTop
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            title,
+                            fontFamily = DotMatrixFont,
+                            fontSize = 28.sp,
+                            lineHeight = 32.sp,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            artistName,
+                            fontFamily = SpaceMonoFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            metaLine,
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            item(key = "ambient_actions") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 22.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Favorite rounded-square button
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White.copy(alpha = if (isFav) 0.24f else 0.14f))
+                            .clickable { firstSong?.let(onToggleFavorite) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = "Favorite",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    // Solid white Play/Pause button (morphs rounded-square -> circle when playing)
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(playCorner))
+                            .background(Color.White)
+                            .clickable(onClick = onPlayAll),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isAlbumPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = Color(0xFF141414),
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    // Shuffle rounded-square button
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .clickable(onClick = onShuffle),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            itemsIndexed(songs, key = { _, s -> "amb_${s.id}" }, contentType = { _, _ -> "ambient_track" }) { idx, song ->
+                val isCurrent = currentSongId == song.id
+                var menuOpen by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isCurrent) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+                        .clickable { onSongClick(idx) }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.width(28.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (isCurrent) {
+                            Icon(
+                                Icons.Default.Equalizer,
+                                contentDescription = "Playing",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Text(
+                                "${idx + 1}",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 13.sp,
+                                color = Color.White.copy(alpha = 0.62f)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        song.title,
+                        fontFamily = SpaceMonoFont,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 14.sp,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        formatDuration(song.durationMs),
+                        fontFamily = SpaceMonoFont,
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.68f)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Box {
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "Options",
+                                tint = Color.White.copy(alpha = 0.8f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        if (menuOpen) {
+                            DropdownMenu(
+                                expanded = menuOpen,
+                                onDismissRequest = { menuOpen = false },
+                                modifier = Modifier.background(Color(0xFF1A1A1F))
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("PLAY NEXT", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                    onClick = { menuOpen = false; onPlayNext(song) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("ADD TO QUEUE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                    onClick = { menuOpen = false; onAddToQueue(song) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (song.isFavorite) "REMOVE FAVORITE" else "FAVORITE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                    onClick = { menuOpen = false; onToggleFavorite(song) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                    onClick = { menuOpen = false; onAddToPlaylist(song) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
+                                    onClick = { menuOpen = false; onEditTags(song) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Floating Top Bar (morphs to pill with mini cover on scroll)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(bgTop.copy(alpha = collapsedAlpha * 0.90f))
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = if (headerCollapsed) 0.16f else 0.22f))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = if (headerCollapsed) 10.dp else 9.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+                if (headerCollapsed) {
+                    Spacer(Modifier.width(8.dp))
+                    MonochromeArtwork(
+                        albumId = albumId,
+                        grayscale = grayscale,
+                        thumbnailSizePx = 80,
+                        cornerRadius = 6.dp,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+            if (headerCollapsed) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    title,
+                    fontFamily = SpaceMonoFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
             }
         }
     }

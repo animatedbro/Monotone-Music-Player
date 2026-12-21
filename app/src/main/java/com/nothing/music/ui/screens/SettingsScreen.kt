@@ -138,7 +138,7 @@ fun SettingsScreen(
                     Text("ALBUM SCREEN STYLE", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     NothingSegmentedControl(
-                        items = listOf("DEFAULT", "IMMERSIVE"),
+                        items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT"),
                         selectedIndex = settings.albumScreenStyle.ordinal,
                         onSelect = { vm.setAlbumScreenStyle(AlbumScreenStyle.entries[it]) }
                     )

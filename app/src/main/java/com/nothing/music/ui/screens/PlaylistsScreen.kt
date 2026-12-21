@@ -327,7 +327,7 @@ fun PlaylistsScreen(vm: MainViewModel) {
             }
         }
 
-        if (openPlaylistId == null && openBuiltIn == null) {
+        if (openPlaylistId == null && openBuiltIn == null && !showCreateDialog) {
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
                 containerColor = colors.invertedBg,
@@ -342,29 +342,15 @@ fun PlaylistsScreen(vm: MainViewModel) {
     }
 
     if (showCreateDialog) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            containerColor = colors.surface,
-            title = { Text("NEW PLAYLIST", fontFamily = DotMatrixFont, fontSize = 18.sp, color = colors.textPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("NAME", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        PlaylistEditorScreen(
+            allSongs = allSongs,
+            grayscale = settings.grayscaleArtwork,
+            onSave = { newName, coverUri, pickedSongs ->
+                vm.createPlaylist(newName, coverUri, pickedSongs)
+                vm.showMessage("PLAYLIST SAVED")
+                showCreateDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (name.isNotBlank()) vm.createPlaylist(name)
-                    showCreateDialog = false
-                }) { Text("CREATE", fontFamily = SpaceMonoFont, color = colors.textPrimary) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("CANCEL", fontFamily = SpaceMonoFont, color = colors.textSecondary) }
-            }
+            onClose = { showCreateDialog = false }
         )
     }
 

@@ -18,6 +18,20 @@ class ArtworkRepository(
     private val memoryLru = LruCache<String, String>(256)
     private val downloadClient = OkHttpClient()
 
+    private fun upgradeDeezerUrl(url: String?): String? {
+        if (url.isNullOrBlank()) return url
+        return url
+            .replace("/250x250-", "/1000x1000-")
+            .replace("/500x500-", "/1000x1000-")
+            .replace("250x250.jpg", "1000x1000.jpg")
+            .replace("500x500.jpg", "1000x1000.jpg")
+    }
+
+    private fun isLowResDeezerUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.contains("250x250") || url.contains("500x500")
+    }
+
     suspend fun clearCache() = withContext(Dispatchers.IO) {
         memoryLru.evictAll()
         artistCacheDao.clearAll()
@@ -32,23 +46,41 @@ class ArtworkRepository(
             if (clean.isBlank() || clean == "unknown artist") return@withContext null
             val cacheKey = "artist:$clean"
 
-            memoryLru.get(cacheKey)?.let { path ->
-                if (File(path).exists()) return@withContext path
-            }
-
-            // Support both prefixed and legacy artist keys in Room
             val dbEntry = artistCacheDao.getArtist(cacheKey) ?: artistCacheDao.getArtist(clean)
-            if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
-                memoryLru.put(cacheKey, dbEntry.localPath)
-                return@withContext dbEntry.localPath
+            val cachedIsLowRes = isLowResDeezerUrl(dbEntry?.imageUrl)
+
+            if (!cachedIsLowRes) {
+                memoryLru.get(cacheKey)?.let { path ->
+                    if (File(path).exists()) return@withContext path
+                }
+                if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
+                    memoryLru.put(cacheKey, dbEntry.localPath)
+                    return@withContext dbEntry.localPath
+                }
             }
 
-            if (!allowNetwork) return@withContext dbEntry?.imageUrl
+            if (!allowNetwork) {
+                if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
+                    return@withContext dbEntry.localPath
+                }
+                return@withContext upgradeDeezerUrl(dbEntry?.imageUrl)
+            }
+
+            // Upgrade cached low-res URL directly first
+            if (cachedIsLowRes && dbEntry?.imageUrl != null) {
+                val upgradedUrl = upgradeDeezerUrl(dbEntry.imageUrl)
+                if (!upgradedUrl.isNullOrBlank()) {
+                    val upgraded = runCatching {
+                        downloadAndCache(cacheKey, artistName, "artist_art", upgradedUrl)
+                    }.getOrNull()
+                    if (upgraded != null) return@withContext upgraded
+                }
+            }
 
             runCatching {
                 val resp = deezerApi.searchArtist(artistName)
                 val item = if (resp.isSuccessful) resp.body()?.data?.firstOrNull() else null
-                val remoteUrl = item?.picture_big ?: item?.picture_medium ?: item?.picture_xl
+                val remoteUrl = upgradeDeezerUrl(item?.picture_xl ?: item?.picture_big ?: item?.picture_medium)
                 if (remoteUrl.isNullOrBlank()) return@runCatching null
                 downloadAndCache(
                     cacheKey = cacheKey,
@@ -56,7 +88,7 @@ class ArtworkRepository(
                     folder = "artist_art",
                     remoteUrl = remoteUrl
                 )
-            }.getOrNull()
+            }.getOrNull() ?: dbEntry?.localPath?.takeIf { File(it).exists() }
         }
 
     suspend fun getAlbumImagePath(artistName: String, albumName: String, allowNetwork: Boolean): String? =
@@ -66,17 +98,35 @@ class ArtworkRepository(
             if (cleanAlbum.isBlank() || cleanAlbum == "unknown album") return@withContext null
             val cacheKey = "album:$cleanArtist|$cleanAlbum"
 
-            memoryLru.get(cacheKey)?.let { path ->
-                if (File(path).exists()) return@withContext path
-            }
-
             val dbEntry = artistCacheDao.getArtist(cacheKey)
-            if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
-                memoryLru.put(cacheKey, dbEntry.localPath)
-                return@withContext dbEntry.localPath
+            val cachedIsLowRes = isLowResDeezerUrl(dbEntry?.imageUrl)
+
+            if (!cachedIsLowRes) {
+                memoryLru.get(cacheKey)?.let { path ->
+                    if (File(path).exists()) return@withContext path
+                }
+                if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
+                    memoryLru.put(cacheKey, dbEntry.localPath)
+                    return@withContext dbEntry.localPath
+                }
             }
 
-            if (!allowNetwork) return@withContext dbEntry?.imageUrl
+            if (!allowNetwork) {
+                if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
+                    return@withContext dbEntry.localPath
+                }
+                return@withContext upgradeDeezerUrl(dbEntry?.imageUrl)
+            }
+
+            if (cachedIsLowRes && dbEntry?.imageUrl != null) {
+                val upgradedUrl = upgradeDeezerUrl(dbEntry.imageUrl)
+                if (!upgradedUrl.isNullOrBlank()) {
+                    val upgraded = runCatching {
+                        downloadAndCache(cacheKey, "$artistName - $albumName", "album_art", upgradedUrl)
+                    }.getOrNull()
+                    if (upgraded != null) return@withContext upgraded
+                }
+            }
 
             runCatching {
                 val query = if (cleanArtist.isNotBlank() && cleanArtist != "unknown artist") {
@@ -84,7 +134,7 @@ class ArtworkRepository(
                 } else albumName
                 val resp = deezerApi.searchAlbum(query)
                 val item = if (resp.isSuccessful) resp.body()?.data?.firstOrNull() else null
-                val remoteUrl = item?.cover_big ?: item?.cover_medium ?: item?.cover_xl
+                val remoteUrl = upgradeDeezerUrl(item?.cover_xl ?: item?.cover_big ?: item?.cover_medium)
                 if (remoteUrl.isNullOrBlank()) return@runCatching null
                 downloadAndCache(
                     cacheKey = cacheKey,
@@ -92,7 +142,7 @@ class ArtworkRepository(
                     folder = "album_art",
                     remoteUrl = remoteUrl
                 )
-            }.getOrNull()
+            }.getOrNull() ?: dbEntry?.localPath?.takeIf { File(it).exists() }
         }
 
     suspend fun getSongImagePath(artistName: String, title: String, allowNetwork: Boolean): String? =
@@ -102,17 +152,35 @@ class ArtworkRepository(
             if (cleanTitle.isBlank()) return@withContext null
             val cacheKey = "song:$cleanArtist|$cleanTitle"
 
-            memoryLru.get(cacheKey)?.let { path ->
-                if (File(path).exists()) return@withContext path
-            }
-
             val dbEntry = artistCacheDao.getArtist(cacheKey)
-            if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
-                memoryLru.put(cacheKey, dbEntry.localPath)
-                return@withContext dbEntry.localPath
+            val cachedIsLowRes = isLowResDeezerUrl(dbEntry?.imageUrl)
+
+            if (!cachedIsLowRes) {
+                memoryLru.get(cacheKey)?.let { path ->
+                    if (File(path).exists()) return@withContext path
+                }
+                if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
+                    memoryLru.put(cacheKey, dbEntry.localPath)
+                    return@withContext dbEntry.localPath
+                }
             }
 
-            if (!allowNetwork) return@withContext dbEntry?.imageUrl
+            if (!allowNetwork) {
+                if (dbEntry?.localPath != null && File(dbEntry.localPath).exists()) {
+                    return@withContext dbEntry.localPath
+                }
+                return@withContext upgradeDeezerUrl(dbEntry?.imageUrl)
+            }
+
+            if (cachedIsLowRes && dbEntry?.imageUrl != null) {
+                val upgradedUrl = upgradeDeezerUrl(dbEntry.imageUrl)
+                if (!upgradedUrl.isNullOrBlank()) {
+                    val upgraded = runCatching {
+                        downloadAndCache(cacheKey, "$artistName - $title", "song_art", upgradedUrl)
+                    }.getOrNull()
+                    if (upgraded != null) return@withContext upgraded
+                }
+            }
 
             runCatching {
                 val query = if (cleanArtist.isNotBlank() && cleanArtist != "unknown artist") {
@@ -120,7 +188,9 @@ class ArtworkRepository(
                 } else title
                 val resp = deezerApi.searchTrack(query)
                 val item = if (resp.isSuccessful) resp.body()?.data?.firstOrNull() else null
-                val remoteUrl = item?.album?.cover_big ?: item?.album?.cover_medium ?: item?.album?.cover_xl
+                val remoteUrl = upgradeDeezerUrl(
+                    item?.album?.cover_xl ?: item?.album?.cover_big ?: item?.album?.cover_medium
+                )
                 if (remoteUrl.isNullOrBlank()) return@runCatching null
                 downloadAndCache(
                     cacheKey = cacheKey,
@@ -128,7 +198,7 @@ class ArtworkRepository(
                     folder = "song_art",
                     remoteUrl = remoteUrl
                 )
-            }.getOrNull()
+            }.getOrNull() ?: dbEntry?.localPath?.takeIf { File(it).exists() }
         }
 
     private suspend fun downloadAndCache(
@@ -140,24 +210,34 @@ class ArtworkRepository(
         val dir = File(context.cacheDir, folder).apply { mkdirs() }
         val dest = File(dir, "${cacheKey.hashCode()}.jpg")
         val req = Request.Builder().url(remoteUrl).build()
+        var downloaded = false
         downloadClient.newCall(req).execute().use { res ->
             if (res.isSuccessful) {
+                val tmp = File(dir, "${cacheKey.hashCode()}.tmp")
                 res.body?.byteStream()?.use { inp ->
-                    dest.outputStream().use { out -> inp.copyTo(out) }
+                    tmp.outputStream().use { out -> inp.copyTo(out) }
+                }
+                if (tmp.exists() && tmp.length() > 1024L) {
+                    if (dest.exists()) dest.delete()
+                    downloaded = tmp.renameTo(dest)
+                } else if (tmp.exists()) {
+                    tmp.delete()
                 }
             }
         }
-        val finalLocal = if (dest.exists() && dest.length() > 0L) dest.absolutePath else null
-        artistCacheDao.upsert(
-            ArtistCacheEntity(
-                artistNameKey = cacheKey,
-                displayName = displayName,
-                imageUrl = remoteUrl,
-                localPath = finalLocal,
-                fetchedAt = System.currentTimeMillis()
+        val finalLocal = if (downloaded && dest.exists() && dest.length() > 0L) dest.absolutePath else null
+        if (finalLocal != null) {
+            artistCacheDao.upsert(
+                ArtistCacheEntity(
+                    artistNameKey = cacheKey,
+                    displayName = displayName,
+                    imageUrl = remoteUrl,
+                    localPath = finalLocal,
+                    fetchedAt = System.currentTimeMillis()
+                )
             )
-        )
-        if (finalLocal != null) memoryLru.put(cacheKey, finalLocal)
+            memoryLru.put(cacheKey, finalLocal)
+        }
         return finalLocal ?: remoteUrl
     }
 }
