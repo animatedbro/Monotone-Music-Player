@@ -1192,7 +1192,7 @@ private fun AmbientAlbumDetailView(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(350.dp)
+                        .height(390.dp)
                         .graphicsLayer {
                             translationY = -heroParallax
                             alpha = heroAlpha
@@ -1211,9 +1211,10 @@ private fun AmbientAlbumDetailView(
                             .background(
                                 Brush.verticalGradient(
                                     colorStops = arrayOf(
-                                        0.0f to Color.Black.copy(alpha = 0.25f),
-                                        0.42f to Color.Transparent,
-                                        0.78f to bgTop.copy(alpha = 0.80f),
+                                        0.0f to Color.Black.copy(alpha = 0.28f),
+                                        0.36f to Color.Transparent,
+                                        0.70f to bgTop.copy(alpha = 0.78f),
+                                        0.92f to bgTop.copy(alpha = 0.96f),
                                         1.0f to bgTop
                                     )
                                 )
@@ -1228,9 +1229,10 @@ private fun AmbientAlbumDetailView(
                     ) {
                         Text(
                             title,
-                            fontFamily = DotMatrixFont,
-                            fontSize = 28.sp,
-                            lineHeight = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 29.sp,
+                            lineHeight = 33.sp,
+                            letterSpacing = (-0.5).sp,
                             color = Color.White,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
@@ -1295,7 +1297,7 @@ private fun AmbientAlbumDetailView(
                         Icon(
                             imageVector = if (isAlbumPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = "Play",
-                            tint = Color(0xFF141414),
+                            tint = bgTop,
                             modifier = Modifier.size(32.dp)
                         )
                     }
@@ -1369,16 +1371,25 @@ private fun AmbientAlbumDetailView(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        song.title,
-                        fontFamily = SpaceMonoFont,
-                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                        fontSize = 14.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            song.title,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 15.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isCurrent) {
+                            Text(
+                                song.artist,
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(12.dp))
                     Text(
                         formatDuration(song.durationMs),

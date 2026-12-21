@@ -122,30 +122,51 @@ private suspend fun extractAmbientAlbumTone(context: Context, albumId: Long): Co
                 BitmapFactory.decodeStream(it, null, opts)
             } ?: return@runCatching null
 
-            var rSum = 0L; var gSum = 0L; var bSum = 0L; var count = 0L
+            // Saturation-weighted 24-bin Hue histogram so rich colors (red/blue/teal) win over grey/black/white
+            val bins = 24
+            val weightSum = FloatArray(bins)
+            val hueSin = FloatArray(bins)
+            val hueCos = FloatArray(bins)
+            val satSum = FloatArray(bins)
+            val hsv = FloatArray(3)
+            var totalColorful = 0f
+
             for (x in 0 until bmp.width) {
                 for (y in 0 until bmp.height) {
                     val px = bmp.getPixel(x, y)
-                    val r = android.graphics.Color.red(px)
-                    val g = android.graphics.Color.green(px)
-                    val b = android.graphics.Color.blue(px)
-                    val lum = (r + g + b) / 3
-                    if (lum in 20..240) {
-                        rSum += r; gSum += g; bSum += b; count++
+                    android.graphics.Color.colorToHSV(px, hsv)
+                    val s = hsv[1]
+                    val v = hsv[2]
+                    if (s >= 0.22f && v in 0.14f..0.95f) {
+                        val bin = ((hsv[0] / 360f) * bins).toInt().coerceIn(0, bins - 1)
+                        val w = s * s * (0.4f + v * 0.6f)
+                        weightSum[bin] += w
+                        val rad = Math.toRadians(hsv[0].toDouble())
+                        hueSin[bin] += (kotlin.math.sin(rad) * w).toFloat()
+                        hueCos[bin] += (kotlin.math.cos(rad) * w).toFloat()
+                        satSum[bin] += s * w
+                        totalColorful += w
                     }
                 }
             }
             bmp.recycle()
-            if (count == 0L) return@runCatching null
 
-            val avgR = (rSum / count).toInt().coerceIn(0, 255)
-            val avgG = (gSum / count).toInt().coerceIn(0, 255)
-            val avgB = (bSum / count).toInt().coerceIn(0, 255)
-            val hsv = FloatArray(3)
-            android.graphics.Color.RGBToHSV(avgR, avgG, avgB, hsv)
-            // Keep rich muted pastel-dark tone like the reference photo (never black, never neon)
-            hsv[1] = hsv[1].coerceIn(0.20f, 0.44f)
-            hsv[2] = hsv[2].coerceIn(0.32f, 0.43f)
-            Color(android.graphics.Color.HSVToColor(hsv))
+            if (totalColorful <= 0.1f) {
+                // Monochrome/greyscale cover fallback
+                return@runCatching Color(0xFF34363C)
+            }
+
+            var bestBin = 0
+            for (i in 1 until bins) {
+                if (weightSum[i] > weightSum[bestBin]) bestBin = i
+            }
+            val bw = weightSum[bestBin].coerceAtLeast(0.001f)
+            val avgAngle = Math.toDegrees(kotlin.math.atan2(hueSin[bestBin].toDouble(), hueCos[bestBin].toDouble())).toFloat()
+            val normHue = (avgAngle + 360f) % 360f
+            val avgSat = satSum[bestBin] / bw
+
+            val finalSat = avgSat.coerceIn(0.48f, 0.68f)
+            val finalVal = 0.44f
+            Color(android.graphics.Color.HSVToColor(floatArrayOf(normHue, finalSat, finalVal)))
         }.getOrNull()
     }

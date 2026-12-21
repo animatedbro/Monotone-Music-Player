@@ -80,6 +80,14 @@ import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.NothingHairlineDivider
 import com.nothing.music.ui.components.rememberTapFeedback
 import com.nothing.music.ui.theme.LocalNothingColors
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import com.nothing.music.ui.theme.SpaceMonoFont
 
 private sealed interface MainDestination {
@@ -302,11 +310,13 @@ fun MainScreen(
                                 // Persistent Mini Player
                                 currentSong?.let { song ->
                                     val miniDragX = remember { Animatable(0f) }
-                                    NothingHairlineDivider()
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(colors.surface)
+                                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                                            .clip(RoundedCornerShape(36.dp))
+                                            .background(Color(0xFF18181D))
+                                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(36.dp))
                                             .pointerInput(Unit) {
                                                 detectVerticalDragGestures { _, dragAmount ->
                                                     if (dragAmount < -20f) showNowPlaying = true
@@ -339,21 +349,21 @@ fun MainScreen(
                                                 )
                                             }
                                             .clickable { tap(); showNowPlaying = true }
-                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                            .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         MonochromeArtwork(
                                             albumId = song.albumId,
                                             grayscale = settings.grayscaleArtwork,
-                                            cornerRadius = 8.dp,
+                                            cornerRadius = 14.dp,
                                             modifier = Modifier
                                                 .sharedElement(
                                                     state = rememberSharedContentState(key = "artwork"),
                                                     animatedVisibilityScope = this@AnimatedContent
                                                 )
-                                                .size(42.dp)
+                                                .size(46.dp)
                                         )
-                                        Spacer(Modifier.width(10.dp))
+                                        Spacer(Modifier.width(12.dp))
                                         AnimatedContent(
                                             targetState = song,
                                             contentKey = { it.id },
@@ -371,46 +381,29 @@ fun MainScreen(
                                             label = "miniTrackInfo"
                                         ) { targetSong ->
                                             Column {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    if (isPlaying) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .padding(end = 6.dp)
-                                                                .size(5.dp)
-                                                                .clip(CircleShape)
-                                                                .background(NothingRed)
-                                                        )
-                                                    }
-                                                    Text(
-                                                        targetSong.title,
-                                                        fontFamily = SpaceMonoFont,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 12.sp,
-                                                        color = colors.textPrimary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
+                                                Text(
+                                                    targetSong.title,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 14.sp,
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                                 Text(
                                                     targetSong.artist,
-                                                    fontFamily = SpaceMonoFont,
-                                                    fontSize = 10.sp,
-                                                    color = colors.textSecondary,
+                                                    fontSize = 12.sp,
+                                                    color = Color.White.copy(alpha = 0.65f),
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
-                                        IconButton(onClick = { tap(); vm.togglePlayPause() }) {
-                                            Icon(
-                                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                                contentDescription = "Play/Pause",
-                                                tint = colors.textPrimary
-                                            )
-                                        }
-                                        IconButton(onClick = { tap(); vm.next() }) {
-                                            Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = colors.textPrimary)
-                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        MiniPlayerProgressPlayButton(
+                                            vm = vm,
+                                            isPlaying = isPlaying,
+                                            onClick = { tap(); vm.togglePlayPause() }
+                                        )
                                     }
                                 }
 
@@ -504,5 +497,66 @@ fun MainScreen(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun MiniPlayerProgressPlayButton(
+    vm: MainViewModel,
+    isPlaying: Boolean,
+    onClick: () -> Unit
+) {
+    val pb by vm.playbackState.collectAsState()
+    val progress = if (pb.durationMs > 0L) {
+        (pb.positionMs.toFloat() / pb.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Outer subtle track ring
+            drawCircle(
+                color = Color.White.copy(alpha = 0.16f),
+                radius = size.minDimension * 0.47f,
+                style = Stroke(width = 3.5f)
+            )
+            // Live progress arc
+            if (progress > 0f) {
+                drawArc(
+                    color = Color(0xFFC2D4FF),
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = 3.5f, cap = StrokeCap.Round)
+                )
+            }
+            // Scalloped starburst inner fill
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val lobes = 10
+            val path = Path()
+            val samples = 96
+            for (i in 0..samples) {
+                val a = (i.toDouble() / samples) * 2.0 * PI
+                val r = size.minDimension * (0.34f + 0.032f * cos(lobes * a).toFloat())
+                val x = cx + r * cos(a).toFloat()
+                val y = cy + r * sin(a).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            drawPath(path, Color(0xFFC2D4FF))
+        }
+        Icon(
+            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            contentDescription = "Play/Pause",
+            tint = Color(0xFF0E1628),
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
