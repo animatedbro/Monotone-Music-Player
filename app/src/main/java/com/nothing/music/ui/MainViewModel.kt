@@ -14,7 +14,11 @@ import com.nothing.music.data.db.PlaylistSongCrossRef
 import com.nothing.music.data.db.PlaylistWithCount
 import com.nothing.music.data.db.SearchHistoryEntity
 import com.nothing.music.data.db.SongEntity
+import com.nothing.music.data.backup.BackupPreview
+import com.nothing.music.data.backup.BackupSection
+import com.nothing.music.data.backup.RecentBackupInfo
 import com.nothing.music.data.update.UpdateState
+import java.io.File
 import com.nothing.music.data.lyrics.LrcLibResponse
 import com.nothing.music.data.prefs.AppSettings
 import com.nothing.music.data.prefs.SortField
@@ -550,11 +554,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun applyEq(enabled: Boolean, bands: List<Int>) = c.playerController.applyEqualizer(enabled, bands)
 
-    fun exportBackup(uri: Uri) {
+    private val _recentBackups = MutableStateFlow<List<RecentBackupInfo>>(emptyList())
+    val recentBackups: StateFlow<List<RecentBackupInfo>> = _recentBackups.asStateFlow()
+
+    fun suggestedBackupFileName(): String = c.backupManager.suggestedBackupFileName()
+
+    fun refreshRecentBackups() {
         viewModelScope.launch {
-            c.backupManager.exportBackup(uri)
-                .onSuccess { count -> _statusMessage.value = "EXPORTED $count PLAYLISTS" }
+            _recentBackups.value = c.backupManager.listRecentBackups()
+        }
+    }
+
+    fun deleteRecentBackup(file: File) {
+        viewModelScope.launch {
+            c.backupManager.deleteRecentBackup(file)
+            _recentBackups.value = c.backupManager.listRecentBackups()
+            _statusMessage.value = "DELETED BACKUP"
+        }
+    }
+
+    fun exportBackup(uri: Uri, sections: Set<BackupSection> = BackupSection.entries.toSet(), onDone: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            c.backupManager.exportBackup(uri, sections)
+                .onSuccess { count ->
+                    _recentBackups.value = c.backupManager.listRecentBackups()
+                    _statusMessage.value = "EXPORTED $count SECTIONS TO .MNTN"
+                    onDone?.invoke()
+                }
                 .onFailure { _statusMessage.value = "EXPORT FAILED: ${it.message}" }
+        }
+    }
+
+    fun inspectBackupUri(uri: Uri, onResult: (BackupPreview?) -> Unit) {
+        viewModelScope.launch {
+            c.backupManager.inspectBackup(uri)
+                .onSuccess { onResult(it) }
+                .onFailure {
+                    _statusMessage.value = "INVALID BACKUP: ${it.message}"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun inspectLocalBackupFile(file: File, onResult: (BackupPreview?) -> Unit) {
+        viewModelScope.launch {
+            c.backupManager.inspectLocalBackup(file)
+                .onSuccess { onResult(it) }
+                .onFailure {
+                    _statusMessage.value = "INVALID BACKUP: ${it.message}"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun restoreBackupPreview(preview: BackupPreview, sections: Set<BackupSection>, onDone: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            val result = when {
+                preview.localFile != null -> c.backupManager.restoreLocalBackup(preview.localFile, sections)
+                preview.sourceUri != null -> c.backupManager.restoreBackup(preview.sourceUri, sections)
+                else -> Result.failure(IllegalStateException("Missing backup source"))
+            }
+            result
+                .onSuccess { summary ->
+                    _statusMessage.value = "RESTORED ${summary.restoredSections} SECTIONS (${summary.restoredPlaylists} PLAYLISTS)"
+                    onDone?.invoke()
+                }
+                .onFailure { _statusMessage.value = "RESTORE FAILED: ${it.message}" }
         }
     }
 

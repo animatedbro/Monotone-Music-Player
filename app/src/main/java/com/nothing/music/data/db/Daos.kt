@@ -56,6 +56,12 @@ interface SongDao {
 
     @Query("UPDATE songs SET skipCount = skipCount + 1, lastPlayedAt = :timestamp WHERE id = :songId")
     suspend fun incrementSkipCount(songId: Long, timestamp: Long)
+
+    @Query("UPDATE songs SET isFavorite = 0")
+    suspend fun clearAllFavorites()
+
+    @Query("UPDATE songs SET playCount = :playCount, skipCount = :skipCount, lastPlayedAt = :lastPlayedAt WHERE id = :songId")
+    suspend fun restoreEngagement(songId: Long, playCount: Int, skipCount: Int, lastPlayedAt: Long)
 }
 
 @Dao
@@ -123,6 +129,9 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist_songs")
     suspend fun getAllCrossRefsOnce(): List<PlaylistSongCrossRef>
+
+    @Query("DELETE FROM playlists")
+    suspend fun deleteAllPlaylists()
 }
 
 @Dao
@@ -159,6 +168,15 @@ interface LyricsDao {
 
     @Query("SELECT * FROM lyrics_cache")
     fun observeAllLyrics(): Flow<List<LyricsCacheEntity>>
+
+    @Query("SELECT * FROM lyrics_cache")
+    suspend fun getAllLyricsOnce(): List<LyricsCacheEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<LyricsCacheEntity>)
+
+    @Query("DELETE FROM lyrics_cache")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -171,6 +189,12 @@ interface SearchHistoryDao {
 
     @Query("DELETE FROM search_history WHERE query = :query")
     suspend fun delete(query: String)
+
+    @Query("SELECT * FROM search_history ORDER BY searchedAt DESC")
+    suspend fun getHistoryOnce(): List<SearchHistoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<SearchHistoryEntity>)
 
     @Query("DELETE FROM search_history")
     suspend fun clearAll()
@@ -232,6 +256,15 @@ interface PinnedItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(pin: PinnedItemEntity)
 
+    @Query("SELECT * FROM pinned_items ORDER BY pinnedAt ASC")
+    suspend fun getAllPinsOnce(): List<PinnedItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(pins: List<PinnedItemEntity>)
+
+    @Query("DELETE FROM pinned_items")
+    suspend fun clearAll()
+
     @Query("DELETE FROM pinned_items WHERE pinKey = :pinKey")
     suspend fun delete(pinKey: String)
 }
@@ -243,6 +276,12 @@ interface ArtistCacheDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: ArtistCacheEntity)
+
+    @Query("SELECT * FROM artist_cache")
+    suspend fun getAllArtistsOnce(): List<ArtistCacheEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<ArtistCacheEntity>)
 
     @Query("DELETE FROM artist_cache")
     suspend fun clearAll()

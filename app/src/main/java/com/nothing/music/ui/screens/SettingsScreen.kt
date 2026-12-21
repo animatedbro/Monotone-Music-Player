@@ -83,6 +83,7 @@ fun SettingsScreen(
     var showEq by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showBeta by remember { mutableStateOf(false) }
+    var showBackupRestore by remember { mutableStateOf(false) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -380,13 +381,11 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SectionHeader("BACKUP & STATS")
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { exportLauncher.launch("monotone_backup.json") }, modifier = Modifier.weight(1f)) {
-                            Text("EXPORT JSON", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
-                        }
-                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) }, modifier = Modifier.weight(1f)) {
-                            Text("IMPORT JSON", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
-                        }
+                    OutlinedButton(
+                        onClick = { showBackupRestore = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("BACKUP & RESTORE (.MNTN)", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { vm.refreshDailyMixesNow() }, modifier = Modifier.fillMaxWidth()) {
@@ -499,6 +498,10 @@ fun SettingsScreen(
 
     if (showBeta) {
         BetaChangelogSheet(onDismiss = { showBeta = false })
+    }
+
+    if (showBackupRestore) {
+        BackupRestoreScreen(vm = vm, onBack = { showBackupRestore = false })
     }
 
     if (showEq) {
