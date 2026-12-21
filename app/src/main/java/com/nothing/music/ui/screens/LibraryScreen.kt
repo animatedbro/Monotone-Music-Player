@@ -93,6 +93,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
+import com.nothing.music.ui.theme.rememberAmbientAlbumColor
 import com.nothing.music.ui.theme.rememberNowPlayingTones
 import com.nothing.music.ui.theme.SpaceMonoFont
 import kotlinx.coroutines.launch
@@ -1123,14 +1124,19 @@ private fun AmbientAlbumDetailView(
         if (totalMin > 0) "$totalMin min" else null
     ).joinToString(" · ")
 
-    val (tonePrimary, toneSecondary) = rememberNowPlayingTones(albumId)
+    val rawAmbient = rememberAmbientAlbumColor(albumId, seedText = title)
     val bgTop by animateColorAsState(
-        targetValue = tonePrimary,
+        targetValue = rawAmbient,
         animationSpec = tween(420),
         label = "ambientAlbumBgTop"
     )
     val bgBottom by animateColorAsState(
-        targetValue = toneSecondary,
+        targetValue = Color(
+            red = (rawAmbient.red * 0.84f).coerceIn(0f, 1f),
+            green = (rawAmbient.green * 0.84f).coerceIn(0f, 1f),
+            blue = (rawAmbient.blue * 0.84f).coerceIn(0f, 1f),
+            alpha = 1f
+        ),
         animationSpec = tween(420),
         label = "ambientAlbumBgBottom"
     )
@@ -1265,7 +1271,7 @@ private fun AmbientAlbumDetailView(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color.White.copy(alpha = if (isFav) 0.24f else 0.14f))
+                            .background(Color.White.copy(alpha = if (isFav) 0.28f else 0.16f))
                             .clickable { firstSong?.let(onToggleFavorite) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -1299,7 +1305,7 @@ private fun AmbientAlbumDetailView(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .background(Color.White.copy(alpha = 0.16f))
                             .clickable(onClick = onShuffle),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1313,6 +1319,22 @@ private fun AmbientAlbumDetailView(
                 }
             }
 
+            item(key = "ambient_blurb") {
+                val typeWord = if (songs.size <= 6) "EP" else "album"
+                val relPhrase = if (!year.isNullOrBlank()) ", released in $year" else ""
+                Text(
+                    text = "$title is an $typeWord by $artistName$relPhrase. It contains ${songs.size} ${if (songs.size == 1) "track" else "tracks"}.",
+                    fontFamily = SpaceMonoFont,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 18.dp)
+                )
+            }
+
             itemsIndexed(songs, key = { _, s -> "amb_${s.id}" }, contentType = { _, _ -> "ambient_track" }) { idx, song ->
                 val isCurrent = currentSongId == song.id
                 var menuOpen by remember { mutableStateOf(false) }
@@ -1320,8 +1342,8 @@ private fun AmbientAlbumDetailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (isCurrent) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (isCurrent) Color.White.copy(alpha = 0.16f) else Color.Transparent)
                         .clickable { onSongClick(idx) }
                         .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1421,7 +1443,7 @@ private fun AmbientAlbumDetailView(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = if (headerCollapsed) 0.16f else 0.22f))
+                    .background(Color.Black.copy(alpha = if (headerCollapsed) 0.34f else 0.42f))
                     .clickable(onClick = onBack)
                     .padding(horizontal = if (headerCollapsed) 10.dp else 9.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
