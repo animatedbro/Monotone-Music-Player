@@ -50,6 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -215,8 +219,8 @@ fun GenreDetailScreen(
     val bgBottom = Color(0xFF08080A)
     val rankAccent = remember(baseColor) { boostAccentColor(baseColor) }
 
-    val heroHeightDp = 368.dp
-    val collapseThresholdPx = with(density) { 210.dp.toPx() }
+    val heroHeightDp = 382.dp
+    val collapseThresholdPx = with(density) { 220.dp.toPx() }
 
     val scrollPx by remember {
         derivedStateOf {
@@ -241,7 +245,8 @@ fun GenreDetailScreen(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
                         0.0f to bgTop,
-                        0.45f to lerp(bgTop, bgBottom, 0.65f),
+                        0.42f to lerp(bgTop, bgBottom, 0.28f),
+                        0.68f to lerp(bgTop, bgBottom, 0.78f),
                         1.0f to bgBottom
                     )
                 )
@@ -258,8 +263,10 @@ fun GenreDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(heroHeightDp)
+                        .clipToBounds()
                 ) {
-                    // Parallax hero artwork
+                    // Parallax hero artwork dissolved seamlessly to pure TRANSPARENT using DstIn alpha mask
+                    // (eliminates any horizontal seam against the continuous screen gradient behind it)
                     MonochromeArtwork(
                         albumId = item.heroAlbumId,
                         grayscale = false,
@@ -267,8 +274,25 @@ fun GenreDetailScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                translationY = scrollPx * 0.30f
-                                alpha = (1f - collapseFraction * 0.55f).coerceIn(0.25f, 1f)
+                                compositingStrategy = CompositingStrategy.Offscreen
+                                translationY = scrollPx * 0.28f
+                                alpha = (1f - collapseFraction * 0.65f).coerceIn(0.15f, 1f)
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color.Black,
+                                            0.38f to Color.Black,
+                                            0.64f to Color.Black.copy(alpha = 0.58f),
+                                            0.84f to Color.Black.copy(alpha = 0.14f),
+                                            0.98f to Color.Transparent,
+                                            1.0f to Color.Transparent
+                                        )
+                                    ),
+                                    blendMode = BlendMode.DstIn
+                                )
                             }
                     )
 
@@ -276,27 +300,27 @@ fun GenreDetailScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(110.dp)
+                            .height(120.dp)
                             .align(Alignment.TopCenter)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent)
+                                    listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)
                                 )
                             )
                     )
 
-                    // Seamless multi-stop bottom gradient into bgTop (zero hard edge)
+                    // Soft tinted veil behind hero text only (fades back to transparent so NO bottom seam)
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
+                            .height(175.dp)
+                            .align(Alignment.BottomCenter)
                             .background(
                                 Brush.verticalGradient(
                                     colorStops = arrayOf(
                                         0.0f to Color.Transparent,
-                                        0.36f to Color.Transparent,
-                                        0.68f to bgTop.copy(alpha = 0.72f),
-                                        0.88f to bgTop.copy(alpha = 0.96f),
-                                        1.0f to bgTop
+                                        0.48f to bgTop.copy(alpha = 0.34f),
+                                        1.0f to Color.Transparent
                                     )
                                 )
                             )
@@ -320,7 +344,7 @@ fun GenreDetailScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.4.sp,
-                            color = rankAccent
+                            color = Color.White.copy(alpha = 0.88f)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
