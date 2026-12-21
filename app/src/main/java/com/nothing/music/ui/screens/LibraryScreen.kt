@@ -556,7 +556,7 @@ fun LibraryScreen(
             if (activeGenre != null) {
                 GenreDetailScreen(
                     item = activeGenre,
-                    currentSongId = currentSongId,
+                    currentSongId = currentSongId ?: -1L,
                     isPlaying = isPlaying,
                     onBack = { openGenreDetail = null },
                     onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
