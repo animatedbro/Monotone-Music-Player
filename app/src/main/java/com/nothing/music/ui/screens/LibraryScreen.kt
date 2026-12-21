@@ -214,7 +214,7 @@ fun LibraryScreen(
             }
 
             else -> {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                     if (selectionMode) {
                         Row(
                             modifier = Modifier
