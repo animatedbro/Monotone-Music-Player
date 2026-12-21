@@ -408,13 +408,16 @@ fun MainScreen(
                                     }
                                 }
 
-                                NothingHairlineDivider()
+                                // Floating pill Bottom Navigation Bar matching the MiniPlayer
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(colors.background)
-                                        .padding(vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceAround,
+                                        .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 8.dp)
+                                        .clip(RoundedCornerShape(36.dp))
+                                        .background(Color(0xFF1A1A1F))
+                                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(36.dp))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val navItems = listOf(
@@ -426,15 +429,22 @@ fun MainScreen(
                                     navItems.forEach { (label, icon, idx) ->
                                         val active = selectedTab == idx
                                         val itemTint by animateColorAsState(
-                                            targetValue = if (active) colors.textPrimary else colors.textMuted,
+                                            targetValue = if (active) Color.White else Color.White.copy(alpha = 0.58f),
                                             animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.MICRO_MS),
                                             label = "navTint"
                                         )
+                                        val activeBg by animateColorAsState(
+                                            targetValue = if (active) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+                                            animationSpec = if (reducedMotion) tween(0) else NothingMotion.enterTween(NothingMotion.MICRO_MS),
+                                            label = "navPillBg"
+                                        )
                                         Column(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(28.dp))
+                                                .background(activeBg)
                                                 .tactilePress(pressedScale = 0.90f) { tap(); selectedTab = idx }
-                                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                                .padding(vertical = 6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             Icon(
@@ -449,8 +459,9 @@ fun MainScreen(
                                                 fontFamily = SpaceMonoFont,
                                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                                 fontSize = 9.sp,
-                                                letterSpacing = 1.sp,
-                                                color = itemTint
+                                                letterSpacing = 0.8.sp,
+                                                color = itemTint,
+                                                maxLines = 1
                                             )
                                         }
                                     }
