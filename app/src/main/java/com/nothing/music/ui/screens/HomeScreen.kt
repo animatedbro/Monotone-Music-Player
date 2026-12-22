@@ -30,7 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,14 +63,14 @@ fun HomeScreen(
     onOpenNowPlaying: () -> Unit
 ) {
     val colors = LocalNothingColors.current
-    val settings by vm.settings.collectAsState()
-    val currentSong by vm.currentSongFlow.collectAsState()
-    val isPlaying by vm.isPlayingFlow.collectAsState()
-    val mixes by vm.dailyMixes.collectAsState()
-    val recent by vm.recentlyPlayed.collectAsState()
-    val mostPlayed by vm.mostPlayed.collectAsState()
-    val recentlyAdded by vm.recentlyAdded.collectAsState()
-    val isScanning by vm.isScanning.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val currentSong by vm.currentSongFlow.collectAsStateWithLifecycle()
+    val isPlaying by vm.isPlayingFlow.collectAsStateWithLifecycle()
+    val mixes by vm.dailyMixes.collectAsStateWithLifecycle()
+    val recent by vm.recentlyPlayed.collectAsStateWithLifecycle()
+    val mostPlayed by vm.mostPlayed.collectAsStateWithLifecycle()
+    val recentlyAdded by vm.recentlyAdded.collectAsStateWithLifecycle()
+    val isScanning by vm.isScanning.collectAsStateWithLifecycle()
     var showBeta by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
@@ -378,7 +378,7 @@ private fun HorizontalSongSection(
 @Composable
 private fun HomeContinueSubtitle(vm: MainViewModel, artist: String) {
     val colors = LocalNothingColors.current
-    val playback by vm.playbackState.collectAsState()
+    val playback by vm.playbackState.collectAsStateWithLifecycle()
     Text(
         text = "$artist · ${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
         fontFamily = SpaceMonoFont,

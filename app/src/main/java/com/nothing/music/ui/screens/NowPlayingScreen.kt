@@ -78,7 +78,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,13 +126,13 @@ fun NowPlayingScreen(
 ) {
     val colors = LocalNothingColors.current
     val context = LocalContext.current
-    val playback by vm.playbackState.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val playlists by vm.playlists.collectAsState()
-    val allSongs by vm.allSongs.collectAsState()
+    val playback by vm.playbackState.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
     val tap = rememberTapFeedback(settings.hapticsEnabled, settings.clickSoundEnabled)
 
-    val currentBpm by vm.currentSongBpm.collectAsState()
+    val currentBpm by vm.currentSongBpm.collectAsStateWithLifecycle()
     val reducedMotion = rememberReducedMotion()
     val scope = rememberCoroutineScope()
 

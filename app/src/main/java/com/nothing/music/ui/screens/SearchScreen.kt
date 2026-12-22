@@ -35,7 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,18 +70,18 @@ private data class CategoryTile(
 @Composable
 fun SearchScreen(vm: MainViewModel) {
     val colors = LocalNothingColors.current
-    val query by vm.searchQuery.collectAsState()
-    val results by vm.searchResults.collectAsState()
-    val history by vm.searchHistory.collectAsState()
-    val allSongs by vm.allSongs.collectAsState()
-    val favorites by vm.favorites.collectAsState()
-    val mostPlayed by vm.mostPlayed.collectAsState()
-    val recentlyAdded by vm.recentlyAdded.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val currentSongId by vm.currentSongId.collectAsState()
-    val isPlaying by vm.isPlayingFlow.collectAsState()
-    val playlists by vm.playlists.collectAsState()
-    val pinnedItems by vm.pinnedItems.collectAsState()
+    val query by vm.searchQuery.collectAsStateWithLifecycle()
+    val results by vm.searchResults.collectAsStateWithLifecycle()
+    val history by vm.searchHistory.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val mostPlayed by vm.mostPlayed.collectAsStateWithLifecycle()
+    val recentlyAdded by vm.recentlyAdded.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val currentSongId by vm.currentSongId.collectAsStateWithLifecycle()
+    val isPlaying by vm.isPlayingFlow.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val pinnedItems by vm.pinnedItems.collectAsStateWithLifecycle()
 
     var filter by remember { mutableStateOf("ALL") }
     var groupDetail by remember { mutableStateOf<GroupDetail?>(null) }

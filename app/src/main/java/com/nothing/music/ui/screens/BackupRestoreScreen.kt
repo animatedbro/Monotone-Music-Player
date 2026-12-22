@@ -1,6 +1,6 @@
 package com.nothing.music.ui.screens
 
-import androidx.activity.compose.BackHandler
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,7 +62,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,7 +95,7 @@ fun BackupRestoreScreen(
     onBack: () -> Unit
 ) {
     val colors = LocalNothingColors.current
-    val recentBackups by vm.recentBackups.collectAsState()
+    val recentBackups by vm.recentBackups.collectAsStateWithLifecycle()
 
     var route by remember { mutableStateOf(BackupRoute.HUB) }
     var showInfoBanner by remember { mutableStateOf(true) }
@@ -107,7 +107,7 @@ fun BackupRestoreScreen(
         vm.refreshRecentBackups()
     }
 
-    BackHandler(enabled = true) {
+    MonotonePredictiveBackHandler(enabled = true) {
         when (route) {
             BackupRoute.RESTORE_SELECT -> route = BackupRoute.IMPORT
             BackupRoute.EXPORT, BackupRoute.IMPORT -> route = BackupRoute.HUB

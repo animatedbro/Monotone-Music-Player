@@ -1,6 +1,6 @@
 package com.nothing.music.ui.screens
 
-import androidx.activity.compose.BackHandler
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -53,7 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -101,13 +101,13 @@ import com.nothing.music.ui.theme.SpaceMonoFont
 @Composable
 fun PlaylistsScreen(vm: MainViewModel) {
     val colors = LocalNothingColors.current
-    val playlists by vm.playlists.collectAsState()
-    val favorites by vm.favorites.collectAsState()
-    val recentlyPlayed by vm.recentlyPlayed.collectAsState()
-    val allSongs by vm.allSongs.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val currentSongId by vm.currentSongId.collectAsState()
-    val isPlaying by vm.isPlayingFlow.collectAsState()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val recentlyPlayed by vm.recentlyPlayed.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val currentSongId by vm.currentSongId.collectAsStateWithLifecycle()
+    val isPlaying by vm.isPlayingFlow.collectAsStateWithLifecycle()
 
     var openPlaylistId by remember { mutableStateOf<Long?>(null) }
     var openBuiltIn by remember { mutableStateOf<String?>(null) }
@@ -117,7 +117,7 @@ fun PlaylistsScreen(vm: MainViewModel) {
     var tagTarget by remember { mutableStateOf<SongEntity?>(null) }
     var playlistTarget by remember { mutableStateOf<SongEntity?>(null) }
 
-    BackHandler(enabled = showCreateDialog || renameTarget != null || coverTarget != null || tagTarget != null || playlistTarget != null || openPlaylistId != null || openBuiltIn != null) {
+    MonotonePredictiveBackHandler(enabled = showCreateDialog || renameTarget != null || coverTarget != null || tagTarget != null || playlistTarget != null || openPlaylistId != null || openBuiltIn != null) {
         when {
             showCreateDialog -> showCreateDialog = false
             renameTarget != null -> renameTarget = null
@@ -434,15 +434,15 @@ private fun PlaylistDetailPage(
     currentSongId: Long?,
     onBack: () -> Unit
 ) {
-    val playlist by vm.observePlaylist(playlistId).collectAsState(initial = null)
-    val songs by vm.observePlaylistSongs(playlistId).collectAsState(initial = emptyList())
+    val playlist by vm.observePlaylist(playlistId).collectAsStateWithLifecycle(initial = null)
+    val songs by vm.observePlaylistSongs(playlistId).collectAsStateWithLifecycle(initial = emptyList())
     var showEditor by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var sortMode by remember { mutableIntStateOf(0) } // 0 = Custom order, 1 = Title, 2 = Artist
     var topMenuOpen by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showEditor || showSearch) {
+    MonotonePredictiveBackHandler(enabled = showEditor || showSearch) {
         when {
             showEditor -> showEditor = false
             showSearch -> { showSearch = false; searchQuery = "" }

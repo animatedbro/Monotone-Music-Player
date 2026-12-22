@@ -10,7 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,11 +27,12 @@ class MainActivity : ComponentActivity() {
     private val pendingRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        pendingRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+        pendingRoute.value = resolveRouteFromIntent(intent)
         enableEdgeToEdge()
         setContent {
-            val settings by vm.settings.collectAsState()
+            val settings by vm.settings.collectAsStateWithLifecycle()
             var hasPermission by remember { mutableStateOf(checkAudioPermission()) }
             val route by pendingRoute
 
@@ -61,7 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingRoute.value = intent.getStringExtra(EXTRA_OPEN_ROUTE)
+        pendingRoute.value = resolveRouteFromIntent(intent)
     }
 
     private fun checkAudioPermission(): Boolean {

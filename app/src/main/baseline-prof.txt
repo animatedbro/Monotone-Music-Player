@@ -1,0 +1,8 @@
+# Baseline Profile for Monotone (startup + core playback + library scrolling)
+HSPLcom/nothing/music/NothingMusicApp;->onCreate()V
+HSPLcom/nothing/music/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/nothing/music/playback/PlaybackService;->onCreate()V
+HSPLcom/nothing/music/ui/MainViewModel;-><init>(Landroid/app/Application;)V
+HSPLcom/nothing/music/ui/theme/NothingThemeKt;->NothingTheme(Lcom/nothing/music/data/prefs/ThemeMode;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/nothing/music/ui/screens/MainScreenKt;->MainScreen(Lcom/nothing/music/ui/MainViewModel;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/nothing/music/data/db/AppDatabase;->create(Landroid/content/Context;)Lcom/nothing/music/data/db/AppDatabase;

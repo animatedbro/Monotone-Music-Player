@@ -1,6 +1,8 @@
 package com.nothing.music.ui.theme
 
 import android.provider.Settings
+import androidx.activity.compose.PredictiveBackHandler
+import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,7 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 
 /**
  * Centralized Swiss / Nothing OS motion vocabulary for Monotone.
@@ -114,4 +118,39 @@ fun Modifier.tactilePress(
             indication = null,
             onClick = onClick
         )
+}
+
+/**
+ * Composable helper returning a lightweight tactile haptic callback
+ * using Compose's LocalHapticFeedback API.
+ */
+@Composable
+fun rememberTactileHaptic(strong: Boolean = false): () -> Unit {
+    val haptic = LocalHapticFeedback.current
+    return remember(haptic, strong) {
+        {
+            haptic.performHapticFeedback(
+                if (strong) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+            )
+        }
+    }
+}
+
+/**
+ * Drop-in predictive back handler wrapper using AndroidX PredictiveBackHandler
+ * with safe CancellationException handling when the user cancels a back swipe.
+ */
+@Composable
+fun MonotonePredictiveBackHandler(
+    enabled: Boolean = true,
+    onBack: () -> Unit
+) {
+    PredictiveBackHandler(enabled = enabled) { progress ->
+        try {
+            progress.collect { /* system predictive back preview active */ }
+            onBack()
+        } catch (_: CancellationException) {
+            // User aborted the back gesture; stay on the current screen.
+        }
+    }
 }

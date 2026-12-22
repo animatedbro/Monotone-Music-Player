@@ -1,14 +1,16 @@
 package com.nothing.music.data.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.nothing.music.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +19,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 data class GitHubReleaseAsset(
@@ -42,7 +45,8 @@ sealed interface UpdateState {
         val version: String,
         val notes: String,
         val downloadUrl: String,
-        val assetSizeBytes: Long
+        val assetSizeBytes: Long,
+        val expectedSha256: String? = null
     ) : UpdateState
     data class Downloading(val progressPct: Int) : UpdateState
     data class ReadyToInstall(val apkFile: File) : UpdateState
@@ -61,13 +65,19 @@ class AppUpdateManager(private val context: Context) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
+    @Volatile
+    private var lastExpectedSha256: String? = null
+
     suspend fun checkForUpdates() = withContext(Dispatchers.IO) {
         _state.value = UpdateState.Checking
-        runCatching {
+        try {
             val release = fetchLatestRelease()
                 ?: throw IllegalStateException("No GitHub release found. Publish a release with an .apk asset.")
             val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                 ?: throw IllegalStateException("No APK attached to release ${release.tagName}")
+
+            val sha256 = resolveExpectedSha256(release)
+            lastExpectedSha256 = sha256
 
             val remoteVer = release.tagName.trim().removePrefix("v").removePrefix("V")
             val localVer = BuildConfig.VERSION_NAME.trim().removePrefix("v").removePrefix("V")
@@ -77,19 +87,22 @@ class AppUpdateManager(private val context: Context) {
                     version = release.tagName.ifBlank { remoteVer },
                     notes = release.body.trim().take(400),
                     downloadUrl = apkAsset.downloadUrl,
-                    assetSizeBytes = apkAsset.size
+                    assetSizeBytes = apkAsset.size,
+                    expectedSha256 = sha256
                 )
             } else {
                 _state.value = UpdateState.UpToDate("v$localVer")
             }
-        }.onFailure { err ->
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (err: Exception) {
             _state.value = UpdateState.Error(err.message ?: "UPDATE CHECK FAILED")
         }
     }
 
     suspend fun downloadAndInstall(downloadUrl: String) = withContext(Dispatchers.IO) {
         _state.value = UpdateState.Downloading(0)
-        runCatching {
+        try {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             val dest = File(dir, "monotone-update.apk")
             if (dest.exists()) dest.delete()
@@ -123,11 +136,24 @@ class AppUpdateManager(private val context: Context) {
             if (!dest.exists() || dest.length() < 1024L) {
                 throw IllegalStateException("Downloaded APK is invalid or empty")
             }
+
+            // Verify SHA-256 checksum when provided by release notes or .sha256 asset
+            val expected = lastExpectedSha256
+            if (!expected.isNullOrBlank()) {
+                val actual = computeSha256(dest)
+                if (!actual.equals(expected.trim(), ignoreCase = true)) {
+                    dest.delete()
+                    throw IllegalStateException("SHA-256 verification failed. Aborting update for security.")
+                }
+            }
+
             _state.value = UpdateState.ReadyToInstall(dest)
             withContext(Dispatchers.Main) {
                 launchInstaller(dest)
             }
-        }.onFailure { err ->
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (err: Exception) {
             _state.value = UpdateState.Error(err.message ?: "DOWNLOAD FAILED")
         }
     }
@@ -146,19 +172,63 @@ class AppUpdateManager(private val context: Context) {
         }
 
         runCatching {
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val packageInstaller = context.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
             }
-            context.startActivity(intent)
+            val sessionId = packageInstaller.createSession(params)
+            packageInstaller.openSession(sessionId).use { session ->
+                apkFile.inputStream().use { inp ->
+                    session.openWrite("monotone-update.apk", 0L, apkFile.length()).use { out ->
+                        inp.copyTo(out)
+                        session.fsync(out)
+                    }
+                }
+                val callbackIntent = Intent(context, InstallReceiver::class.java)
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val pendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    sessionId,
+                    callbackIntent,
+                    flags
+                )
+                session.commit(pendingIntent.intentSender)
+            }
         }.onFailure { err ->
             _state.value = UpdateState.Error("Install failed: ${err.message ?: "unknown error"}")
         }
+    }
+
+    private fun resolveExpectedSha256(release: GitHubReleaseResponse): String? {
+        // 1. Look for a dedicated .sha256 sidecar asset
+        val shaAsset = release.assets.firstOrNull {
+            it.name.endsWith(".sha256", ignoreCase = true) ||
+                it.name.endsWith(".sha256.txt", ignoreCase = true)
+        }
+        if (shaAsset != null) {
+            runCatching {
+                val req = Request.Builder()
+                    .url(shaAsset.downloadUrl)
+                    .header("User-Agent", "Monotone-Music-Player/${BuildConfig.VERSION_NAME}")
+                    .build()
+                client.newCall(req).execute().use { res ->
+                    if (res.isSuccessful) {
+                        val content = res.body?.string().orEmpty()
+                        val match = SHA256_REGEX.find(content)
+                        if (match != null) return match.value
+                    }
+                }
+            }
+        }
+        // 2. Fallback: extract 64-hex SHA-256 hash mentioned in release notes
+        return SHA256_REGEX.find(release.body)?.value
     }
 
     private fun fetchLatestRelease(): GitHubReleaseResponse? {
@@ -188,25 +258,42 @@ class AppUpdateManager(private val context: Context) {
         }
     }
 
-    private fun normalizeVersion(raw: String): String =
-        raw.trim().removePrefix("v").removePrefix("V")
+    companion object {
+        private val SHA256_REGEX = Regex("\b[a-fA-F0-9]{64}\b")
 
-    private fun compareVersions(a: String, b: String): Int {
-        val aCore = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
-        val bCore = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
-        val maxLen = maxOf(aCore.size, bCore.size)
-        for (i in 0 until maxLen) {
-            val av = aCore.getOrElse(i) { 0 }
-            val bv = bCore.getOrElse(i) { 0 }
-            if (av != bv) return av.compareTo(bv)
+        internal fun computeSha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { inp ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n <= 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
         }
-        val aIsPre = a.contains("-", ignoreCase = true)
-        val bIsPre = b.contains("-", ignoreCase = true)
-        if (!aIsPre && bIsPre) return 1
-        if (aIsPre && !bIsPre) return -1
-        return a.compareTo(b, ignoreCase = true)
-    }
 
-    private fun isNewerVersion(remote: String, local: String): Boolean =
-        compareVersions(normalizeVersion(remote), normalizeVersion(local)) > 0
+        internal fun normalizeVersion(raw: String): String =
+            raw.trim().removePrefix("v").removePrefix("V")
+
+        internal fun compareVersions(a: String, b: String): Int {
+            val aCore = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+            val bCore = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+            val maxLen = maxOf(aCore.size, bCore.size)
+            for (i in 0 until maxLen) {
+                val av = aCore.getOrElse(i) { 0 }
+                val bv = bCore.getOrElse(i) { 0 }
+                if (av != bv) return av.compareTo(bv)
+            }
+            val aIsPre = a.contains("-", ignoreCase = true)
+            val bIsPre = b.contains("-", ignoreCase = true)
+            if (!aIsPre && bIsPre) return 1
+            if (aIsPre && !bIsPre) return -1
+            return a.compareTo(b, ignoreCase = true)
+        }
+
+        internal fun isNewerVersion(remote: String, local: String): Boolean =
+            compareVersions(normalizeVersion(remote), normalizeVersion(local)) > 0
+    }
 }

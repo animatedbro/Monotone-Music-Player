@@ -62,7 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -118,10 +118,10 @@ fun LyricsScreen(
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    val playback by vm.playbackState.collectAsState()
-    val lyricsEntity by vm.currentLyrics.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val currentBpm by vm.currentSongBpm.collectAsState()
+    val playback by vm.playbackState.collectAsStateWithLifecycle()
+    val lyricsEntity by vm.currentLyrics.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val currentBpm by vm.currentSongBpm.collectAsStateWithLifecycle()
     val reducedMotion = rememberReducedMotion()
     val song = playback.currentSong
 

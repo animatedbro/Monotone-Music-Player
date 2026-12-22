@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_search"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="monotone://open/search"
+            android:targetPackage="com.nothing.music"
+            android:targetClass="com.nothing.music.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_library"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_library_short"
+        android:shortcutLongLabel="@string/shortcut_library_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="monotone://open/library"
+            android:targetPackage="com.nothing.music"
+            android:targetClass="com.nothing.music.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_playlists"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_playlists_short"
+        android:shortcutLongLabel="@string/shortcut_playlists_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="monotone://open/playlists"
+            android:targetPackage="com.nothing.music"
+            android:targetClass="com.nothing.music.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_stats"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutShortLabel="@string/shortcut_stats_short"
+        android:shortcutLongLabel="@string/shortcut_stats_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="monotone://open/stats"
+            android:targetPackage="com.nothing.music"
+            android:targetClass="com.nothing.music.MainActivity" />
+    </shortcut>
+</shortcuts>

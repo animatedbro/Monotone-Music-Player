@@ -1,6 +1,6 @@
 package com.nothing.music.ui.screens
 
-import androidx.activity.compose.BackHandler
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -56,7 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -116,13 +116,13 @@ fun LibraryScreen(
     onOpenStats: () -> Unit
 ) {
     val colors = LocalNothingColors.current
-    val settings by vm.settings.collectAsState()
-    val currentSongId by vm.currentSongId.collectAsState()
-    val isPlaying by vm.isPlayingFlow.collectAsState()
-    val sortedSongs by vm.sortedSongs.collectAsState()
-    val allSongs by vm.allSongs.collectAsState()
-    val playlists by vm.playlists.collectAsState()
-    val pinnedItems by vm.pinnedItems.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val currentSongId by vm.currentSongId.collectAsStateWithLifecycle()
+    val isPlaying by vm.isPlayingFlow.collectAsStateWithLifecycle()
+    val sortedSongs by vm.sortedSongs.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val pinnedItems by vm.pinnedItems.collectAsStateWithLifecycle()
 
     val tabs = settings.libraryTabsOrder
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -142,7 +142,7 @@ fun LibraryScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    BackHandler(enabled = openArtistName != null || groupDetail != null || selectionMode) {
+    MonotonePredictiveBackHandler(enabled = openArtistName != null || groupDetail != null || selectionMode) {
         when {
             openArtistName != null -> openArtistName = null
             groupDetail != null -> groupDetail = null
@@ -559,7 +559,7 @@ fun LibraryScreen(
                 animationSpec = tween(200, easing = FastOutSlowInEasing)
             ) + fadeOut(tween(180))
         ) {
-            BackHandler(enabled = openGenreDetail != null) { openGenreDetail = null }
+            MonotonePredictiveBackHandler(enabled = openGenreDetail != null) { openGenreDetail = null }
             val activeGenre = openGenreDetail ?: lastGenreDetail
             if (activeGenre != null) {
                 GenreDetailScreen(

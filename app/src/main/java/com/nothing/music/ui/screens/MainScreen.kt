@@ -1,6 +1,6 @@
 package com.nothing.music.ui.screens
 
-import androidx.activity.compose.BackHandler
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -63,7 +63,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -122,10 +122,10 @@ fun MainScreen(
     onRouteHandled: () -> Unit = {}
 ) {
     val colors = LocalNothingColors.current
-    val currentSong by vm.currentSongFlow.collectAsState()
-    val isPlaying by vm.isPlayingFlow.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val statusMessage by vm.statusMessage.collectAsState()
+    val currentSong by vm.currentSongFlow.collectAsStateWithLifecycle()
+    val isPlaying by vm.isPlayingFlow.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val statusMessage by vm.statusMessage.collectAsStateWithLifecycle()
     val tap = rememberTapFeedback(settings.hapticsEnabled, settings.clickSoundEnabled)
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -173,7 +173,7 @@ fun MainScreen(
         else -> MainDestination.Tabs
     }
 
-    BackHandler(enabled = destination !is MainDestination.Tabs || selectedTab != 0) {
+    MonotonePredictiveBackHandler(enabled = destination !is MainDestination.Tabs || selectedTab != 0) {
         when {
             showStandBy -> showStandBy = false
             nowPlayingArtist != null -> nowPlayingArtist = null
@@ -244,7 +244,7 @@ fun MainScreen(
 
                 is MainDestination.Artist -> {
                     val aName = dest.name
-                    val allSongs by vm.allSongs.collectAsState()
+                    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
                     val artistSongs = remember(aName, allSongs) {
                         allSongs.filter { it.artist.contains(aName, ignoreCase = true) }
                     }
@@ -383,7 +383,7 @@ fun MainScreen(
                                         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
                                         label = "miniArtScale"
                                     )
-                                    val pbMini by vm.playbackState.collectAsState()
+                                    val pbMini by vm.playbackState.collectAsStateWithLifecycle()
                                     val miniProgress = if (pbMini.durationMs > 0L) {
                                         (pbMini.positionMs.toFloat() / pbMini.durationMs.toFloat()).coerceIn(0f, 1f)
                                     } else 0f

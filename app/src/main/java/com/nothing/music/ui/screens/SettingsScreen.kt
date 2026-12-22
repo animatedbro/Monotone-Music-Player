@@ -1,6 +1,6 @@
 package com.nothing.music.ui.screens
 
-import androidx.activity.compose.BackHandler
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
 
 import android.content.Intent
 import android.provider.Settings
@@ -38,7 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,16 +78,16 @@ fun SettingsScreen(
 ) {
     val colors = LocalNothingColors.current
     val context = LocalContext.current
-    val settings by vm.settings.collectAsState()
-    val allSongs by vm.allSongs.collectAsState()
-    val analyzedCount by vm.analyzedSongCount.collectAsState()
-    val bulkProgress by vm.bulkLyricsProgress.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
+    val analyzedCount by vm.analyzedSongCount.collectAsStateWithLifecycle()
+    val bulkProgress by vm.bulkLyricsProgress.collectAsStateWithLifecycle()
     var showEq by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showBeta by remember { mutableStateOf(false) }
     var showBackupRestore by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showEq || showBeta || showResetConfirm || showBackupRestore) {
+    MonotonePredictiveBackHandler(enabled = showEq || showBeta || showResetConfirm || showBackupRestore) {
         when {
             showEq -> showEq = false
             showBeta -> showBeta = false
@@ -413,7 +413,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SectionHeader("IN-APP UPDATES")
                     Spacer(Modifier.height(6.dp))
-                    val updateState by vm.updateState.collectAsState()
+                    val updateState by vm.updateState.collectAsStateWithLifecycle()
                     Text(
                         "INSTALLED: v${BuildConfig.VERSION_NAME} (BUILD ${BuildConfig.VERSION_CODE}) · PERSISTENT SIGNING KEY",
                         fontFamily = SpaceMonoFont,
@@ -516,7 +516,7 @@ fun SettingsScreen(
     }
 
     if (showEq) {
-        val playback by vm.playbackState.collectAsState()
+        val playback by vm.playbackState.collectAsStateWithLifecycle()
         EqualizerSheet(vm = vm, initialEnabled = settings.eqEnabled, initialBands = settings.eqBands, audioSessionId = playback.audioSessionId, onDismiss = { showEq = false })
     }
 }

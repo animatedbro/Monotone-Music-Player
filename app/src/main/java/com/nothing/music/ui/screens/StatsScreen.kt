@@ -1,6 +1,6 @@
 package com.nothing.music.ui.screens
 
-import androidx.activity.compose.BackHandler
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -38,7 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,15 +77,15 @@ fun StatsScreen(
 ) {
     val colors = LocalNothingColors.current
     val context = LocalContext.current
-    val settings by vm.settings.collectAsState()
-    val allSongs by vm.allSongs.collectAsState()
-    val playlists by vm.playlists.collectAsState()
-    val availableMonths by vm.availableStatsMonths.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
+    val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val availableMonths by vm.availableStatsMonths.collectAsStateWithLifecycle()
     val currentMonthKey = remember { YearMonth.now().toString() }
-    val selectedMonth by vm.selectedStatsMonth.collectAsState()
-    val monthEvents by vm.selectedMonthEvents.collectAsState()
-    val currentSongId by vm.currentSongId.collectAsState()
-    val isPlaying by vm.isPlayingFlow.collectAsState()
+    val selectedMonth by vm.selectedStatsMonth.collectAsStateWithLifecycle()
+    val monthEvents by vm.selectedMonthEvents.collectAsStateWithLifecycle()
+    val currentSongId by vm.currentSongId.collectAsStateWithLifecycle()
+    val isPlaying by vm.isPlayingFlow.collectAsStateWithLifecycle()
 
     var scopeTab by remember { mutableIntStateOf(0) } // 0 = MONTHLY, 1 = YEARLY REPLAY, 2 = ALL TIME
     var showRecap by remember { mutableStateOf(false) }
@@ -97,7 +97,7 @@ fun StatsScreen(
     var rankByPlays by remember { mutableStateOf(false) }
     var drillDown by remember { mutableStateOf<GroupDetail?>(null) }
 
-    BackHandler(enabled = showRecap || drillDown != null) {
+    MonotonePredictiveBackHandler(enabled = showRecap || drillDown != null) {
         when {
             showRecap -> showRecap = false
             drillDown != null -> drillDown = null
