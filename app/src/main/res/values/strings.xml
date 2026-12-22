@@ -75,4 +75,13 @@
     <string name="widget_listening_time_desc">Today\'s real minutes listened and 7-day dot bar chart.</string>
     <string name="widget_wrapped_countdown_label">Wrapped Countdown (2x2)</string>
     <string name="widget_wrapped_countdown_desc">Days remaining until December 2 unlock.</string>
+    <!-- Local Canvas Video Loops -->
+    <string name="canvas_toggle_title">CANVAS VIDEO LOOPS</string>
+    <string name="canvas_toggle_summary">Loop local .mp4/.webm videos in Immersive and Ambient player styles.</string>
+    <string name="canvas_folder_title">CANVAS FOLDER</string>
+    <string name="canvas_folder_unset">Not selected — tap to choose folder</string>
+    <string name="canvas_rescan">RESCAN</string>
+    <string name="canvas_clear">CLEAR</string>
+    <string name="canvas_attach">ATTACH CANVAS</string>
+    <string name="canvas_remove">REMOVE CANVAS</string>
 </resources>

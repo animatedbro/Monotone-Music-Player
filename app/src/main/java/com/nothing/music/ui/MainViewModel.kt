@@ -17,6 +17,7 @@ import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.backup.BackupPreview
 import com.nothing.music.data.backup.BackupSection
 import com.nothing.music.data.backup.RecentBackupInfo
+import com.nothing.music.data.canvas.CanvasRepository
 import com.nothing.music.data.update.UpdateState
 import java.io.File
 import com.nothing.music.data.lyrics.LrcLibResponse
@@ -64,6 +65,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NothingMusicApp
     private val c = app.container
     private val db = c.database
+    private val canvasRepo = CanvasRepository(application, db.canvasMappingDao())
+    val canvasMatchedCount = canvasRepo.observeMatchedCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val settings: StateFlow<AppSettings> = c.preferences.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -518,6 +521,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setSpatialAudio(v: Boolean) = viewModelScope.launch { c.preferences.setSpatialAudioEnabled(v); c.playerController.refreshAudioFx() }
     fun setShowPronunciation(v: Boolean) = viewModelScope.launch { c.preferences.setShowPronunciation(v) }
     fun setShowCanvasVisuals(v: Boolean) = viewModelScope.launch { c.preferences.setShowCanvasVisuals(v) }
+    fun setCanvasEnabled(v: Boolean) = viewModelScope.launch { c.preferences.setCanvasEnabled(v) }
+    fun observeCanvasVideoUri(songId: Long) = canvasRepo.observeVideoUri(songId)
+
+    fun setCanvasFolderUri(uri: String?) {
+        viewModelScope.launch {
+            c.preferences.setCanvasFolderUri(uri)
+            if (!uri.isNullOrBlank()) {
+                val count = canvasRepo.rescanFolder(uri, allSongs.value)
+                _statusMessage.value = "MATCHED $count CANVAS VIDEOS"
+            } else {
+                canvasRepo.rescanFolder(null, emptyList())
+                _statusMessage.value = "CANVAS FOLDER CLEARED"
+            }
+        }
+    }
+
+    fun rescanCanvasFolder() {
+        viewModelScope.launch {
+            val uri = settings.value.canvasFolderUri
+            val count = canvasRepo.rescanFolder(uri, allSongs.value)
+            _statusMessage.value = "MATCHED $count CANVAS VIDEOS"
+        }
+    }
+
+    fun attachCanvasVideo(songId: Long, videoUri: Uri) {
+        viewModelScope.launch {
+            canvasRepo.attachManualVideo(songId, videoUri)
+            _statusMessage.value = "CANVAS VIDEO ATTACHED"
+        }
+    }
+
+    fun removeCanvasVideo(songId: Long) {
+        viewModelScope.launch {
+            canvasRepo.removeVideo(songId)
+            _statusMessage.value = "CANVAS VIDEO REMOVED"
+        }
+    }
+
+    fun clearCanvasMappings() {
+        viewModelScope.launch {
+            canvasRepo.clearAll()
+            _statusMessage.value = "CANVAS VIDEOS CLEARED"
+        }
+    }
     fun setMultiArtistParsing(v: Boolean) = viewModelScope.launch { c.preferences.setMultiArtistParsing(v) }
     fun setLibraryTabsOrder(tabs: List<String>) = viewModelScope.launch { c.preferences.setLibraryTabsOrder(tabs) }
     fun setPinDefaultAction(a: PinAction) = viewModelScope.launch { c.preferences.setPinDefaultAction(a) }

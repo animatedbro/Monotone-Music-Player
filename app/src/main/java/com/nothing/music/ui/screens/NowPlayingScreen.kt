@@ -104,6 +104,9 @@ import com.nothing.music.ui.MainViewModel
 import com.nothing.music.ui.components.CanvasLoopVisual
 import com.nothing.music.ui.components.DotMatrixPlayButton
 import com.nothing.music.ui.components.DottedSeekBar
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.nothing.music.ui.components.CanvasVideoBackground
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.formatDuration
 import com.nothing.music.ui.components.rememberTapFeedback
@@ -196,6 +199,26 @@ fun NowPlayingScreen(
     ) {
         val isImmersive = settings.nowPlayingStyle == NowPlayingStyle.IMMERSIVE
         val isAmbient = settings.nowPlayingStyle == NowPlayingStyle.AMBIENT
+        val currentSongId = song?.id ?: -1L
+        val canvasVideoUri by remember(currentSongId) {
+            vm.observeCanvasVideoUri(currentSongId)
+        }.collectAsStateWithLifecycle(initialValue = null)
+        val npContext = androidx.compose.ui.platform.LocalContext.current
+        val canvasPickerLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            val targetSong = song
+            if (uri != null && targetSong != null) {
+                runCatching {
+                    npContext.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                vm.attachCanvasVideo(targetSong.id, uri)
+            }
+        }
+        val activeCanvasUri = if (settings.canvasEnabled) canvasVideoUri else null
         if (isAmbient) {
             Box(
                 modifier = Modifier
@@ -216,6 +239,18 @@ fun NowPlayingScreen(
                                 sharedContentState = rememberSharedContentState(key = "artwork"),
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                            }
+                    )
+                }
+                if (!activeCanvasUri.isNullOrBlank()) {
+                    CanvasVideoBackground(
+                        videoUri = activeCanvasUri,
+                        isPlaying = isPlaying,
+                        modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
                                 scaleX = coverScale
@@ -366,6 +401,26 @@ fun NowPlayingScreen(
                                     text = { Text("PIN SONG", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
                                     onClick = { showMenu = false; vm.pinItem("SONG:${song.id}", "SONG", song.id, song.title, song.artist, song.albumId) }
                                 )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                            fontFamily = SpaceMonoFont,
+                                            fontSize = 11.sp,
+                                            color = Color.White
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                    }
+                                )
+                                if (!canvasVideoUri.isNullOrBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                        onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                    )
+                                }
                             }
                             DropdownMenuItem(
                                 text = { Text("A-B LOOP (${if (playback.abLoopEndMs != null) "ACTIVE" else if (playback.abLoopStartMs != null) "SET B" else "OFF"})", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
@@ -522,6 +577,18 @@ fun NowPlayingScreen(
                             }
                     )
                 }
+                if (!activeCanvasUri.isNullOrBlank()) {
+                    CanvasVideoBackground(
+                        videoUri = activeCanvasUri,
+                        isPlaying = isPlaying,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                            }
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -632,6 +699,26 @@ fun NowPlayingScreen(
                                     text = { Text("PIN SONG", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
                                     onClick = { showMenu = false; vm.pinItem("SONG:${song.id}", "SONG", song.id, song.title, song.artist, song.albumId) }
                                 )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                            fontFamily = SpaceMonoFont,
+                                            fontSize = 11.sp,
+                                            color = Color.White
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                    }
+                                )
+                                if (!canvasVideoUri.isNullOrBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                        onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                    )
+                                }
                             }
                             DropdownMenuItem(
                                 text = { Text("A-B LOOP (${if (playback.abLoopEndMs != null) "ACTIVE" else if (playback.abLoopStartMs != null) "SET B" else "OFF"})", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },

@@ -301,3 +301,33 @@ interface SongAnalysisDao {
     @Query("DELETE FROM song_analysis")
     suspend fun clearAll()
 }
+
+@Dao
+interface CanvasMappingDao {
+    @Query("SELECT * FROM canvas_mappings WHERE songId = :songId LIMIT 1")
+    fun observeBySongId(songId: Long): Flow<CanvasMappingEntity?>
+
+    @Query("SELECT * FROM canvas_mappings WHERE songId = :songId LIMIT 1")
+    suspend fun getBySongId(songId: Long): CanvasMappingEntity?
+
+    @Query("SELECT * FROM canvas_mappings")
+    fun observeAll(): Flow<List<CanvasMappingEntity>>
+
+    @Query("SELECT * FROM canvas_mappings")
+    suspend fun getAllOnce(): List<CanvasMappingEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(mapping: CanvasMappingEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(mappings: List<CanvasMappingEntity>)
+
+    @Query("DELETE FROM canvas_mappings WHERE songId = :songId")
+    suspend fun deleteBySongId(songId: Long)
+
+    @Query("DELETE FROM canvas_mappings WHERE source = 'folder'")
+    suspend fun clearFolderMatches()
+
+    @Query("DELETE FROM canvas_mappings")
+    suspend fun clearAll()
+}

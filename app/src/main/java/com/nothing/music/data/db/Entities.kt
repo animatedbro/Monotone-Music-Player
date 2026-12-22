@@ -167,3 +167,11 @@ data class SongAnalysisEntity(
     val isGaplessAlbum: Boolean,
     val analyzedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "canvas_mappings")
+data class CanvasMappingEntity(
+    @PrimaryKey val songId: Long,
+    val videoUri: String,
+    val source: String, // "manual" or "folder"
+    val updatedAt: Long = System.currentTimeMillis()
+)

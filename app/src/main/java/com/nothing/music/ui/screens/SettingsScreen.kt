@@ -79,6 +79,21 @@ fun SettingsScreen(
     val colors = LocalNothingColors.current
     val context = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val canvasMatchedCount by vm.canvasMatchedCount.collectAsStateWithLifecycle()
+    val settingsCtx = androidx.compose.ui.platform.LocalContext.current
+    val canvasFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                settingsCtx.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            vm.setCanvasFolderUri(uri.toString())
+        }
+    }
     val allSongs by vm.allSongs.collectAsStateWithLifecycle()
     val analyzedCount by vm.analyzedSongCount.collectAsStateWithLifecycle()
     val bulkProgress by vm.bulkLyricsProgress.collectAsStateWithLifecycle()
@@ -336,6 +351,48 @@ fun SettingsScreen(
                     ToggleRow("AUTO-FETCH LRCLIB LYRICS", settings.autoFetchLyrics) { vm.setAutoFetchLyrics(it) }
                     ToggleRow("SHOW PRONUNCIATION (ROMANIZE)", settings.showPronunciation) { vm.setShowPronunciation(it) }
                     ToggleRow("CANVAS LOOPING VISUALS", settings.showCanvasVisuals) { vm.setShowCanvasVisuals(it) }
+                    ToggleRow("CANVAS VIDEO LOOPS (LOCAL)", settings.canvasEnabled) { vm.setCanvasEnabled(it) }
+                    if (settings.canvasEnabled) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val folderStatus = if (settings.canvasFolderUri.isNullOrBlank()) {
+                                "No folder selected (.mp4 / .webm)"
+                            } else {
+                                "Matched $canvasMatchedCount local video(s)"
+                            }
+                            Text(
+                                folderStatus,
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 10.sp,
+                                color = colors.textSecondary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TextButton(onClick = { canvasFolderLauncher.launch(null) }) {
+                                    Text(
+                                        if (settings.canvasFolderUri.isNullOrBlank()) "PICK FOLDER" else "CHANGE FOLDER",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 10.sp,
+                                        color = colors.textPrimary
+                                    )
+                                }
+                                if (!settings.canvasFolderUri.isNullOrBlank()) {
+                                    TextButton(onClick = { vm.rescanCanvasFolder() }) {
+                                        Text("RESCAN", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textPrimary)
+                                    }
+                                    TextButton(onClick = { vm.clearCanvasMappings(); vm.setCanvasFolderUri(null) }) {
+                                        Text("CLEAR", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = NothingRed)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text("LYRICS TEXT SIZE: ${settings.lyricsFontSizeSp.toInt()}SP", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
                     Slider(
                         value = settings.lyricsFontSizeSp,

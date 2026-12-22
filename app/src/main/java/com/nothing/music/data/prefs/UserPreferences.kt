@@ -55,6 +55,8 @@ data class AppSettings(
     val lyricsFontSizeSp: Float = 24f,
     val showPronunciation: Boolean = false,
     val showCanvasVisuals: Boolean = true,
+    val canvasEnabled: Boolean = false,
+    val canvasFolderUri: String? = null,
     val scanFolders: Set<String> = emptySet(),
     val excludedFolders: Set<String> = emptySet(),
     val multiArtistParsing: Boolean = true,
@@ -104,6 +106,8 @@ class UserPreferences(private val context: Context) {
         val LYRICS_FONT_SIZE = floatPreferencesKey("lyrics_font_size")
         val SHOW_PRONUNCIATION = booleanPreferencesKey("show_pronunciation")
         val SHOW_CANVAS_VISUALS = booleanPreferencesKey("show_canvas_visuals")
+        val CANVAS_ENABLED = booleanPreferencesKey("canvas_enabled")
+        val CANVAS_FOLDER_URI = stringPreferencesKey("canvas_folder_uri")
         val SCAN_FOLDERS = stringSetPreferencesKey("scan_folders")
         val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
         val MULTI_ARTIST = booleanPreferencesKey("multi_artist")
@@ -163,6 +167,8 @@ class UserPreferences(private val context: Context) {
             lyricsFontSizeSp = prefs[Keys.LYRICS_FONT_SIZE] ?: 24f,
             showPronunciation = prefs[Keys.SHOW_PRONUNCIATION] ?: false,
             showCanvasVisuals = prefs[Keys.SHOW_CANVAS_VISUALS] ?: true,
+            canvasEnabled = prefs[Keys.CANVAS_ENABLED] ?: false,
+            canvasFolderUri = prefs[Keys.CANVAS_FOLDER_URI],
             scanFolders = prefs[Keys.SCAN_FOLDERS] ?: emptySet(),
             excludedFolders = prefs[Keys.EXCLUDED_FOLDERS] ?: emptySet(),
             multiArtistParsing = prefs[Keys.MULTI_ARTIST] ?: true,
@@ -224,6 +230,12 @@ class UserPreferences(private val context: Context) {
     suspend fun setLyricsFontSizeSp(s: Float) { context.dataStore.edit { it[Keys.LYRICS_FONT_SIZE] = s } }
     suspend fun setShowPronunciation(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_PRONUNCIATION] = v } }
     suspend fun setShowCanvasVisuals(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_CANVAS_VISUALS] = v } }
+    suspend fun setCanvasEnabled(v: Boolean) { context.dataStore.edit { it[Keys.CANVAS_ENABLED] = v } }
+    suspend fun setCanvasFolderUri(uri: String?) {
+        context.dataStore.edit { prefs ->
+            if (uri.isNullOrBlank()) prefs.remove(Keys.CANVAS_FOLDER_URI) else prefs[Keys.CANVAS_FOLDER_URI] = uri
+        }
+    }
     suspend fun setMultiArtistParsing(v: Boolean) { context.dataStore.edit { it[Keys.MULTI_ARTIST] = v } }
     suspend fun setLibraryTabsOrder(tabs: List<String>) { context.dataStore.edit { it[Keys.LIBRARY_TABS] = tabs.joinToString(",") } }
     suspend fun setPinDefaultAction(a: PinAction) { context.dataStore.edit { it[Keys.PIN_ACTION] = a.name } }
