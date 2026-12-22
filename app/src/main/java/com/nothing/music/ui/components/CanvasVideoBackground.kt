@@ -1,5 +1,6 @@
 package com.nothing.music.ui.components
 
+import android.graphics.Matrix
 import android.net.Uri
 import android.view.TextureView
 import android.view.ViewGroup
@@ -22,14 +23,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.nothing.music.ui.theme.rememberReducedMotion
 
 /**
- * Muted, seamlessly looping local video background powered by Media3 ExoPlayer.
- * Uses a TextureView so Compose scrims, clipping, and alpha fades blend cleanly.
- * Automatically pauses when playback pauses, the app backgrounds, or Reduce Motion is active.
+ * Muted, seamlessly looping full-bleed local video background powered by Media3 ExoPlayer.
+ * Applies center-crop scaling on TextureView so portrait or landscape loops fill top-to-bottom
+ * without stretching. Automatically pauses when paused, backgrounded, or Reduce Motion is on.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -43,6 +45,8 @@ fun CanvasVideoBackground(
     val reducedMotion = rememberReducedMotion()
     var firstFrameRendered by remember(videoUri) { mutableStateOf(false) }
     var isResumed by remember { mutableStateOf(true) }
+    var videoWidth by remember(videoUri) { mutableStateOf(0) }
+    var videoHeight by remember(videoUri) { mutableStateOf(0) }
 
     val exoPlayer = remember(context) {
         ExoPlayer.Builder(context).build().apply {
@@ -56,6 +60,11 @@ fun CanvasVideoBackground(
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 firstFrameRendered = true
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                videoWidth = videoSize.width
+                videoHeight = videoSize.height
             }
         }
         exoPlayer.addListener(listener)
@@ -81,6 +90,8 @@ fun CanvasVideoBackground(
 
     LaunchedEffect(videoUri, exoPlayer) {
         firstFrameRendered = false
+        videoWidth = 0
+        videoHeight = 0
         runCatching {
             val mediaItem = MediaItem.fromUri(Uri.parse(videoUri))
             exoPlayer.setMediaItem(mediaItem)
@@ -111,7 +122,31 @@ fun CanvasVideoBackground(
         },
         update = { textureView ->
             exoPlayer.setVideoTextureView(textureView)
+            applyCenterCrop(textureView, videoWidth, videoHeight)
         },
         modifier = modifier.graphicsLayer { this.alpha = alpha }
     )
+}
+
+private fun applyCenterCrop(view: TextureView, videoWidth: Int, videoHeight: Int) {
+    val viewW = view.width.toFloat()
+    val viewH = view.height.toFloat()
+    if (viewW <= 0f || viewH <= 0f || videoWidth <= 0 || videoHeight <= 0) return
+
+    val videoRatio = videoWidth.toFloat() / videoHeight.toFloat()
+    val viewRatio = viewW / viewH
+    val scaleX: Float
+    val scaleY: Float
+    if (videoRatio > viewRatio) {
+        scaleX = videoRatio / viewRatio
+        scaleY = 1f
+    } else {
+        scaleX = 1f
+        scaleY = viewRatio / videoRatio
+    }
+
+    val matrix = Matrix().apply {
+        setScale(scaleX, scaleY, viewW / 2f, viewH / 2f)
+    }
+    view.setTransform(matrix)
 }

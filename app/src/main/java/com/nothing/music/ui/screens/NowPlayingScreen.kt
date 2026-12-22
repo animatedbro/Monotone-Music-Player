@@ -223,7 +223,7 @@ fun NowPlayingScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.68f)
+                    .fillMaxHeight(if (!activeCanvasUri.isNullOrBlank()) 1f else 0.68f)
                     .align(Alignment.TopCenter)
                     .clipToBounds()
             ) {
@@ -262,13 +262,23 @@ fun NowPlayingScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.35f),
-                                0.16f to Color.Transparent,
-                                0.48f to Color.Transparent,
-                                0.78f to topTone.copy(alpha = 0.85f),
-                                1.0f to bottomTone
-                            )
+                            if (!activeCanvasUri.isNullOrBlank()) {
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.35f),
+                                    0.15f to Color.Transparent,
+                                    0.52f to Color.Transparent,
+                                    0.78f to Color.Black.copy(alpha = 0.42f),
+                                    1.0f to Color.Black.copy(alpha = 0.70f)
+                                )
+                            } else {
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.35f),
+                                    0.16f to Color.Transparent,
+                                    0.48f to Color.Transparent,
+                                    0.78f to topTone.copy(alpha = 0.85f),
+                                    1.0f to bottomTone
+                                )
+                            }
                         )
                 )
             }
@@ -554,7 +564,7 @@ fun NowPlayingScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.66f)
+                    .fillMaxHeight(if (!activeCanvasUri.isNullOrBlank()) 1f else 0.66f)
                     .align(Alignment.TopCenter)
                     .clipToBounds()
             ) {
@@ -593,14 +603,24 @@ fun NowPlayingScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.42f),
-                                0.16f to Color.Transparent,
-                                0.50f to Color.Transparent,
-                                0.74f to bottomTone.copy(alpha = 0.85f),
-                                0.94f to Color.Black,
-                                1.0f to Color.Black
-                            )
+                            if (!activeCanvasUri.isNullOrBlank()) {
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.38f),
+                                    0.15f to Color.Transparent,
+                                    0.52f to Color.Transparent,
+                                    0.78f to Color.Black.copy(alpha = 0.45f),
+                                    1.0f to Color.Black.copy(alpha = 0.72f)
+                                )
+                            } else {
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.42f),
+                                    0.16f to Color.Transparent,
+                                    0.50f to Color.Transparent,
+                                    0.74f to bottomTone.copy(alpha = 0.85f),
+                                    0.94f to Color.Black,
+                                    1.0f to Color.Black
+                                )
+                            }
                         )
                 )
             }
