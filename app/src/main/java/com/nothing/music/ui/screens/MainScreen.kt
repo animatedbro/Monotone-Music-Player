@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -90,6 +91,20 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import com.nothing.music.ui.theme.rememberAmbientAlbumColor
 import com.nothing.music.ui.theme.SpaceMonoFont
 
 private sealed interface MainDestination {
@@ -332,16 +347,57 @@ fun MainScreen(
                                     .background(Color.Transparent)
                                     .navigationBarsPadding()
                             ) {
-                                // Persistent Mini Player
+                                // Expressive, Adaptive Mini Player (matches reference app reactivity + Deezer XL art)
                                 currentSong?.let { song ->
                                     val miniDragX = remember { Animatable(0f) }
-                                    Row(
+                                    var miniDeezerArt by remember(song.id) { mutableStateOf<String?>(null) }
+                                    LaunchedEffect(song.id, song.artist, song.album, song.title, settings.autoFetchArtistArt) {
+                                        miniDeezerArt = vm.loadAlbumImage(song.artist, song.album)
+                                            ?: vm.loadSongImage(song.artist, song.title)
+                                    }
+                                    val rawMiniTone = rememberAmbientAlbumColor(song.albumId, song.album)
+                                    val miniPillBg by animateColorAsState(
+                                        targetValue = lerp(rawMiniTone, Color(0xFF141318), 0.56f),
+                                        animationSpec = tween(if (reducedMotion) 0 else 480),
+                                        label = "miniPillBg"
+                                    )
+                                    val miniBorder by animateColorAsState(
+                                        targetValue = lerp(rawMiniTone, Color.White, 0.25f).copy(alpha = 0.24f),
+                                        animationSpec = tween(if (reducedMotion) 0 else 480),
+                                        label = "miniBorder"
+                                    )
+                                    val miniBtnFill by animateColorAsState(
+                                        targetValue = lerp(rawMiniTone, Color.White, 0.72f),
+                                        animationSpec = tween(if (reducedMotion) 0 else 480),
+                                        label = "miniBtnFill"
+                                    )
+                                    val miniBtnIconTint by animateColorAsState(
+                                        targetValue = lerp(rawMiniTone, Color.Black, 0.72f),
+                                        animationSpec = tween(if (reducedMotion) 0 else 480),
+                                        label = "miniBtnIconTint"
+                                    )
+                                    val miniProgressTint by animateColorAsState(
+                                        targetValue = lerp(rawMiniTone, Color.White, 0.22f).copy(alpha = 0.22f),
+                                        animationSpec = tween(if (reducedMotion) 0 else 480),
+                                        label = "miniProgressTint"
+                                    )
+                                    val miniArtScale by animateFloatAsState(
+                                        targetValue = if (isPlaying) 1.0f else 0.92f,
+                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                                        label = "miniArtScale"
+                                    )
+                                    val pbMini by vm.playbackState.collectAsState()
+                                    val miniProgress = if (pbMini.durationMs > 0L) {
+                                        (pbMini.positionMs.toFloat() / pbMini.durationMs.toFloat()).coerceIn(0f, 1f)
+                                    } else 0f
+
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 14.dp, vertical = 6.dp)
                                             .clip(RoundedCornerShape(36.dp))
-                                            .background(Color(0xFF1A1A1F))
-                                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(36.dp))
+                                            .background(miniPillBg)
+                                            .border(1.dp, miniBorder, RoundedCornerShape(36.dp))
                                             .pointerInput(Unit) {
                                                 detectVerticalDragGestures { _, dragAmount ->
                                                     if (dragAmount < -20f) showNowPlaying = true
@@ -373,62 +429,87 @@ fun MainScreen(
                                                     }
                                                 )
                                             }
-                                            .clickable { tap(); showNowPlaying = true }
-                                            .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .tactilePress(pressedScale = 0.97f) { tap(); showNowPlaying = true }
                                     ) {
-                                        MonochromeArtwork(
-                                            albumId = song.albumId,
-                                            grayscale = settings.grayscaleArtwork,
-                                            cornerRadius = 14.dp,
+                                        // Live translucent artwork-tinted progress fill sweep behind MiniPlayer
+                                        Box(
                                             modifier = Modifier
-                                                .sharedElement(
-                                                    state = rememberSharedContentState(key = "artwork"),
-                                                    animatedVisibilityScope = this@AnimatedContent
-                                                )
-                                                .size(46.dp)
-                                        )
-                                        Spacer(Modifier.width(12.dp))
-                                        AnimatedContent(
-                                            targetState = song,
-                                            contentKey = { it.id },
-                                            transitionSpec = {
-                                                if (reducedMotion) {
-                                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                                                } else {
-                                                    (fadeIn(NothingMotion.enterTween(180)) + slideInHorizontally(NothingMotion.enterTween(180)) { it / 6 }) togetherWith
-                                                        fadeOut(NothingMotion.exitTween(120))
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .graphicsLayer { translationX = miniDragX.value },
-                                            label = "miniTrackInfo"
-                                        ) { targetSong ->
-                                            Column {
-                                                Text(
-                                                    targetSong.title,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    color = Color.White,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    targetSong.artist,
-                                                    fontSize = 12.sp,
-                                                    color = Color.White.copy(alpha = 0.65f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
+                                                .matchParentSize()
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(miniProgress)
+                                                    .fillMaxHeight()
+                                                    .background(miniProgressTint)
+                                            )
                                         }
-                                        Spacer(Modifier.width(10.dp))
-                                        MiniPlayerProgressPlayButton(
-                                            vm = vm,
-                                            isPlaying = isPlaying,
-                                            onClick = { tap(); vm.togglePlayPause() }
-                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            MonochromeArtwork(
+                                                albumId = song.albumId,
+                                                customUri = miniDeezerArt,
+                                                grayscale = settings.grayscaleArtwork,
+                                                cornerRadius = 14.dp,
+                                                modifier = Modifier
+                                                    .sharedElement(
+                                                        state = rememberSharedContentState(key = "artwork"),
+                                                        animatedVisibilityScope = this@AnimatedContent
+                                                    )
+                                                    .size(46.dp)
+                                                    .graphicsLayer {
+                                                        scaleX = miniArtScale
+                                                        scaleY = miniArtScale
+                                                    }
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            AnimatedContent(
+                                                targetState = song,
+                                                contentKey = { it.id },
+                                                transitionSpec = {
+                                                    if (reducedMotion) {
+                                                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                                    } else {
+                                                        (fadeIn(NothingMotion.enterTween(200)) + slideInHorizontally(NothingMotion.enterTween(200)) { it / 5 }) togetherWith
+                                                            (fadeOut(NothingMotion.exitTween(140)) + slideOutHorizontally(NothingMotion.exitTween(140)) { -it / 6 })
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .graphicsLayer { translationX = miniDragX.value },
+                                                label = "miniTrackInfo"
+                                            ) { targetSong ->
+                                                Column {
+                                                    Text(
+                                                        targetSong.title,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.sp,
+                                                        color = Color.White,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                                                    )
+                                                    Text(
+                                                        targetSong.artist,
+                                                        fontSize = 12.sp,
+                                                        color = Color.White.copy(alpha = 0.72f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            MiniPlayerProgressPlayButton(
+                                                progress = miniProgress,
+                                                isPlaying = isPlaying,
+                                                reducedMotion = reducedMotion,
+                                                accentFill = miniBtnFill,
+                                                iconTint = miniBtnIconTint,
+                                                onClick = { tap(); vm.togglePlayPause() }
+                                            )
+                                        }
                                     }
                                 }
 
@@ -538,60 +619,96 @@ fun MainScreen(
 
 @Composable
 private fun MiniPlayerProgressPlayButton(
-    vm: MainViewModel,
+    progress: Float,
     isPlaying: Boolean,
+    reducedMotion: Boolean,
+    accentFill: Color,
+    iconTint: Color,
     onClick: () -> Unit
 ) {
-    val pb by vm.playbackState.collectAsState()
-    val progress = if (pb.durationMs > 0L) {
-        (pb.positionMs.toFloat() / pb.durationMs.toFloat()).coerceIn(0f, 1f)
+    val btnScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1.04f else 0.96f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "miniBtnScale"
+    )
+    val rotationDeg = if (isPlaying && !reducedMotion) {
+        val inf = rememberInfiniteTransition(label = "cookieSpin")
+        val deg by inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 9000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "cookieDeg"
+        )
+        deg
     } else 0f
 
     Box(
         modifier = Modifier
             .size(48.dp)
+            .graphicsLayer {
+                scaleX = btnScale
+                scaleY = btnScale
+            }
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .tactilePress(pressedScale = 0.88f) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             // Outer subtle track ring
             drawCircle(
-                color = Color.White.copy(alpha = 0.16f),
+                color = accentFill.copy(alpha = 0.22f),
                 radius = size.minDimension * 0.47f,
                 style = Stroke(width = 3.5f)
             )
-            // Live progress arc
+            // Live progress arc matching song accent color
             if (progress > 0f) {
                 drawArc(
-                    color = Color(0xFFC2D4FF),
+                    color = accentFill,
                     startAngle = -90f,
                     sweepAngle = 360f * progress,
                     useCenter = false,
                     style = Stroke(width = 3.5f, cap = StrokeCap.Round)
                 )
             }
-            // Scalloped starburst inner fill
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val lobes = 10
-            val path = Path()
-            val samples = 96
-            for (i in 0..samples) {
-                val a = (i.toDouble() / samples) * 2.0 * PI
-                val r = size.minDimension * (0.34f + 0.032f * cos(lobes * a).toFloat())
-                val x = cx + r * cos(a).toFloat()
-                val y = cy + r * sin(a).toFloat()
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            // Gently rotating scalloped starburst inner fill while playing
+            rotate(degrees = rotationDeg) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val lobes = 10
+                val path = Path()
+                val samples = 96
+                for (i in 0..samples) {
+                    val a = (i.toDouble() / samples) * 2.0 * PI
+                    val r = size.minDimension * (0.34f + 0.032f * cos(lobes * a).toFloat())
+                    val x = cx + r * cos(a).toFloat()
+                    val y = cy + r * sin(a).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                drawPath(path = path, color = accentFill)
             }
-            path.close()
-            drawPath(path, Color(0xFFC2D4FF))
         }
-        Icon(
-            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-            contentDescription = "Play/Pause",
-            tint = Color(0xFF0E1628),
-            modifier = Modifier.size(20.dp)
-        )
+        AnimatedContent(
+            targetState = isPlaying,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    (scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(140))) togetherWith
+                        (scaleOut(targetScale = 0.6f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                }
+            },
+            label = "miniPlayMorph"
+        ) { playing ->
+            Icon(
+                imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (playing) "Pause" else "Play",
+                tint = iconTint,
+                modifier = Modifier.size(21.dp)
+            )
+        }
     }
 }

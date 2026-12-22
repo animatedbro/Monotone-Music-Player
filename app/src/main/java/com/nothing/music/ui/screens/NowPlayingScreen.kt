@@ -137,6 +137,11 @@ fun NowPlayingScreen(
     val scope = rememberCoroutineScope()
 
     val song = playback.currentSong
+    var deezerArt by remember(song?.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(song?.id, song?.artist, song?.album, song?.title, settings.autoFetchArtistArt) {
+        val s = song ?: return@LaunchedEffect
+        deezerArt = vm.loadAlbumImage(s.artist, s.album) ?: vm.loadSongImage(s.artist, s.title)
+    }
     val (rawPrimary, rawSecondary) = rememberNowPlayingTones(song?.albumId ?: 0L)
     val topTone by animateColorAsState(
         targetValue = if (settings.artDrivenBackdrop) rawPrimary else Color(0xFF141414),
@@ -202,6 +207,7 @@ fun NowPlayingScreen(
                 with(sharedTransitionScope) {
                     MonochromeArtwork(
                         albumId = song?.albumId ?: 0L,
+                        customUri = deezerArt,
                         grayscale = settings.grayscaleArtwork,
                         seed = (song?.id ?: 0L).toInt(),
                         cornerRadius = 0.dp,
@@ -500,6 +506,7 @@ fun NowPlayingScreen(
                 with(sharedTransitionScope) {
                     MonochromeArtwork(
                         albumId = song?.albumId ?: 0L,
+                        customUri = deezerArt,
                         grayscale = settings.grayscaleArtwork,
                         seed = (song?.id ?: 0L).toInt(),
                         cornerRadius = 0.dp,
@@ -666,6 +673,7 @@ fun NowPlayingScreen(
                 with(sharedTransitionScope) {
                     MonochromeArtwork(
                         albumId = song?.albumId ?: 0L,
+                        customUri = deezerArt,
                         grayscale = settings.grayscaleArtwork,
                         seed = (song?.id ?: 0L).toInt(),
                         cornerRadius = 24.dp,
