@@ -213,7 +213,7 @@ fun NowPlayingScreen(
                         cornerRadius = 0.dp,
                         modifier = Modifier
                             .sharedElement(
-                                state = rememberSharedContentState(key = "artwork"),
+                                sharedContentState = rememberSharedContentState(key = "artwork"),
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
                             .fillMaxSize()
@@ -512,7 +512,7 @@ fun NowPlayingScreen(
                         cornerRadius = 0.dp,
                         modifier = Modifier
                             .sharedElement(
-                                state = rememberSharedContentState(key = "artwork"),
+                                sharedContentState = rememberSharedContentState(key = "artwork"),
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
                             .fillMaxSize()
@@ -679,7 +679,7 @@ fun NowPlayingScreen(
                         cornerRadius = 24.dp,
                         modifier = Modifier
                             .sharedElement(
-                                state = rememberSharedContentState(key = "artwork"),
+                                sharedContentState = rememberSharedContentState(key = "artwork"),
                                 animatedVisibilityScope = animatedVisibilityScope
                             )
                             .fillMaxWidth(0.90f)

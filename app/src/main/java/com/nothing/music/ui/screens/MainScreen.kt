@@ -453,7 +453,7 @@ fun MainScreen(
                                                 cornerRadius = 14.dp,
                                                 modifier = Modifier
                                                     .sharedElement(
-                                                        state = rememberSharedContentState(key = "artwork"),
+                                                        sharedContentState = rememberSharedContentState(key = "artwork"),
                                                         animatedVisibilityScope = this@AnimatedContent
                                                     )
                                                     .size(46.dp)

@@ -75,6 +75,15 @@ class MainActivity : ComponentActivity() {
         return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun resolveRouteFromIntent(intent: Intent?): String? {
+        intent?.getStringExtra(EXTRA_OPEN_ROUTE)?.takeIf { it.isNotBlank() }?.let { return it }
+        val data = intent?.data ?: return null
+        if (data.scheme == "monotone") {
+            return data.lastPathSegment ?: data.host
+        }
+        return null
+    }
+
     companion object {
         const val EXTRA_OPEN_ROUTE = "open_route"
     }

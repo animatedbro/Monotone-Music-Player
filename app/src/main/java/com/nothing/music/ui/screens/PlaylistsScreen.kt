@@ -434,8 +434,8 @@ private fun PlaylistDetailPage(
     currentSongId: Long?,
     onBack: () -> Unit
 ) {
-    val playlist by vm.observePlaylist(playlistId).collectAsStateWithLifecycle(initial = null)
-    val songs by vm.observePlaylistSongs(playlistId).collectAsStateWithLifecycle(initial = emptyList())
+    val playlist by vm.observePlaylist(playlistId).collectAsStateWithLifecycle(initialValue = null)
+    val songs by vm.observePlaylistSongs(playlistId).collectAsStateWithLifecycle(initialValue = emptyList())
     var showEditor by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
