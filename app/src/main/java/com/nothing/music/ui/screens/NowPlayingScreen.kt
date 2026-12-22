@@ -249,7 +249,7 @@ fun NowPlayingScreen(
                 if (!activeCanvasUri.isNullOrBlank()) {
                     CanvasVideoBackground(
                         videoUri = activeCanvasUri,
-                        isPlaying = isPlaying,
+                        isPlaying = playback.isPlaying,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -580,7 +580,7 @@ fun NowPlayingScreen(
                 if (!activeCanvasUri.isNullOrBlank()) {
                     CanvasVideoBackground(
                         videoUri = activeCanvasUri,
-                        isPlaying = isPlaying,
+                        isPlaying = playback.isPlaying,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {

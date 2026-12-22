@@ -69,6 +69,7 @@ import com.nothing.music.ui.components.NothingHairlineDivider
 import com.nothing.music.ui.components.NothingSegmentedControl
 import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
+import com.nothing.music.ui.theme.NothingRed
 import com.nothing.music.ui.theme.SpaceMonoFont
 
 @Composable
