@@ -1,5 +1,7 @@
 package com.nothing.music.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -103,6 +105,14 @@ fun BackupRestoreScreen(
 
     LaunchedEffect(Unit) {
         vm.refreshRecentBackups()
+    }
+
+    BackHandler(enabled = true) {
+        when (route) {
+            BackupRoute.RESTORE_SELECT -> route = BackupRoute.IMPORT
+            BackupRoute.EXPORT, BackupRoute.IMPORT -> route = BackupRoute.HUB
+            BackupRoute.HUB -> onBack()
+        }
     }
 
     val createBackupLauncher = rememberLauncherForActivityResult(

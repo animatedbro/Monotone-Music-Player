@@ -1,5 +1,7 @@
 package com.nothing.music.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -114,6 +116,18 @@ fun PlaylistsScreen(vm: MainViewModel) {
     var coverTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var tagTarget by remember { mutableStateOf<SongEntity?>(null) }
     var playlistTarget by remember { mutableStateOf<SongEntity?>(null) }
+
+    BackHandler(enabled = showCreateDialog || renameTarget != null || coverTarget != null || tagTarget != null || playlistTarget != null || openPlaylistId != null || openBuiltIn != null) {
+        when {
+            showCreateDialog -> showCreateDialog = false
+            renameTarget != null -> renameTarget = null
+            coverTarget != null -> coverTarget = null
+            tagTarget != null -> tagTarget = null
+            playlistTarget != null -> playlistTarget = null
+            openPlaylistId != null -> openPlaylistId = null
+            openBuiltIn != null -> openBuiltIn = null
+        }
+    }
 
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         val pl = coverTarget
@@ -427,6 +441,13 @@ private fun PlaylistDetailPage(
     var searchQuery by remember { mutableStateOf("") }
     var sortMode by remember { mutableIntStateOf(0) } // 0 = Custom order, 1 = Title, 2 = Artist
     var topMenuOpen by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showEditor || showSearch) {
+        when {
+            showEditor -> showEditor = false
+            showSearch -> { showSearch = false; searchQuery = "" }
+        }
+    }
 
     val sortLabels = listOf("Custom order", "Title A–Z", "Artist")
     val displayedSongs = remember(songs, searchQuery, sortMode) {

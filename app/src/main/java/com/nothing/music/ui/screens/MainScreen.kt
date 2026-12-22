@@ -1,5 +1,7 @@
 package com.nothing.music.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -159,6 +161,18 @@ fun MainScreen(
         else -> MainDestination.Tabs
     }
 
+    BackHandler(enabled = destination !is MainDestination.Tabs || selectedTab != 0) {
+        when {
+            showStandBy -> showStandBy = false
+            nowPlayingArtist != null -> nowPlayingArtist = null
+            showLyrics -> showLyrics = false
+            showNowPlaying -> showNowPlaying = false
+            showStats -> showStats = false
+            showSettings -> showSettings = false
+            selectedTab != 0 -> selectedTab = 0
+        }
+    }
+
     SharedTransitionLayout {
         AnimatedContent(
             targetState = destination,
@@ -191,6 +205,16 @@ fun MainScreen(
                         initialState is MainDestination.Settings || initialState is MainDestination.Stats || initialState is MainDestination.Artist -> {
                             fadeIn(NothingMotion.enterTween(NothingMotion.CONTROL_MS)) togetherWith
                                 (slideOutHorizontally(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)) { it / 4 } +
+                                    fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)))
+                        }
+                        targetState is MainDestination.Lyrics -> {
+                            (slideInVertically(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 4 } +
+                                fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith
+                                fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS))
+                        }
+                        initialState is MainDestination.Lyrics -> {
+                            fadeIn(NothingMotion.enterTween(NothingMotion.CONTROL_MS)) togetherWith
+                                (slideOutVertically(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)) { it / 4 } +
                                     fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)))
                         }
                         else -> {

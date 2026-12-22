@@ -1,5 +1,7 @@
 package com.nothing.music.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,6 +86,15 @@ fun SettingsScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showBeta by remember { mutableStateOf(false) }
     var showBackupRestore by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showEq || showBeta || showResetConfirm || showBackupRestore) {
+        when {
+            showEq -> showEq = false
+            showBeta -> showBeta = false
+            showResetConfirm -> showResetConfirm = false
+            showBackupRestore -> showBackupRestore = false
+        }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {

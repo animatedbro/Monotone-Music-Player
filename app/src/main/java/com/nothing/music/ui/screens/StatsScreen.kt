@@ -1,5 +1,7 @@
 package com.nothing.music.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -94,6 +96,13 @@ fun StatsScreen(
 
     var rankByPlays by remember { mutableStateOf(false) }
     var drillDown by remember { mutableStateOf<GroupDetail?>(null) }
+
+    BackHandler(enabled = showRecap || drillDown != null) {
+        when {
+            showRecap -> showRecap = false
+            drillDown != null -> drillDown = null
+        }
+    }
 
     val currentYear = remember { YearMonth.now().year.toString() }
     val activeEvents = remember(scopeTab, monthEvents, allEvents, currentYear) {

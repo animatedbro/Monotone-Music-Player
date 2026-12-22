@@ -142,6 +142,14 @@ fun LibraryScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
+    BackHandler(enabled = openArtistName != null || groupDetail != null || selectionMode) {
+        when {
+            openArtistName != null -> openArtistName = null
+            groupDetail != null -> groupDetail = null
+            selectionMode -> selectedIds.clear()
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         DotGridBackground()
 
