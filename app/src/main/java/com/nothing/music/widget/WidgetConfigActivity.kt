@@ -99,7 +99,8 @@ class WidgetConfigActivity : ComponentActivity() {
                         WidgetThemeOption.SYSTEM to "FOLLOWS SYSTEM LIGHT / DARK MODE (DEFAULT)",
                         WidgetThemeOption.BLACK to "PURE #000000 MONOCHROME WITH WHITE DOTS",
                         WidgetThemeOption.WHITE to "INVERTED #FFFFFF CARD WITH BLACK DOTS",
-                        WidgetThemeOption.TRANSPARENT to "DOTS ONLY OVER YOUR WALLPAPER"
+                        WidgetThemeOption.TRANSPARENT to "DOTS ONLY OVER YOUR WALLPAPER",
+                        WidgetThemeOption.ADAPTIVE to "EXPRESSIVE DARK TINTED BY ALBUM ARTWORK"
                     )
 
                     options.forEach { (opt, desc) ->

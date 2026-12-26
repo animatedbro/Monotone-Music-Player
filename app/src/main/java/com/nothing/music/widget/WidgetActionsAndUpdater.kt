@@ -152,7 +152,8 @@ object WidgetUpdater {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (pm != null && !pm.isInteractive) return
         val now = System.currentTimeMillis()
-        if (now - lastProgressPushMs < 7000L) return
+        val intervalMs = WidgetStateStore.getProgressMode(context).intervalMs
+        if (now - lastProgressPushMs < intervalMs) return
         lastProgressPushMs = now
         WidgetStateStore.saveProgressOnly(context, positionMs, durationMs)
         scope.launch {

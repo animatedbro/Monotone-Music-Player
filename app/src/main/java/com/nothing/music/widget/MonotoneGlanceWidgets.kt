@@ -2,6 +2,7 @@ package com.nothing.music.widget
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
@@ -35,7 +36,6 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import com.nothing.music.MainActivity
 import com.nothing.music.data.db.SongEntity
-import kotlin.math.min
 
 private fun openRouteIntent(context: Context, route: String? = null): Intent {
     return Intent(context, MainActivity::class.java).apply {
@@ -44,10 +44,31 @@ private fun openRouteIntent(context: Context, route: String? = null): Intent {
     }
 }
 
-private suspend fun resolvePalette(context: Context, glanceId: GlanceId): Pair<Int, WidgetPalette> {
+private fun blendColors(baseColor: Int, tintColor: Int, ratio: Float): Int {
+    val r = ((AndroidColor.red(baseColor) * (1f - ratio)) + (AndroidColor.red(tintColor) * ratio)).toInt().coerceIn(0, 255)
+    val g = ((AndroidColor.green(baseColor) * (1f - ratio)) + (AndroidColor.green(tintColor) * ratio)).toInt().coerceIn(0, 255)
+    val b = ((AndroidColor.blue(baseColor) * (1f - ratio)) + (AndroidColor.blue(tintColor) * ratio)).toInt().coerceIn(0, 255)
+    return AndroidColor.rgb(r, g, b)
+}
+
+private suspend fun resolvePalette(
+    context: Context,
+    glanceId: GlanceId,
+    albumId: Long = 0L
+): Pair<Int, WidgetPalette> {
     val widgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(glanceId) }.getOrDefault(-1)
     val opt = if (widgetId != -1) WidgetStateStore.getWidgetTheme(context, widgetId) else WidgetStateStore.getDefaultTheme(context)
-    return widgetId to WidgetThemeResolver.resolve(context, opt)
+    val base = WidgetThemeResolver.resolve(context, opt)
+    if (opt != WidgetThemeOption.ADAPTIVE) return widgetId to base
+
+    val accent = WidgetBitmapRenderer.extractAdaptiveAccent(context, albumId, fallback = AndroidColor.parseColor("#E6E6EE"))
+    val tintedBg = blendColors(AndroidColor.parseColor("#121318"), accent, 0.22f)
+    val tintedTrack = blendColors(AndroidColor.parseColor("#2A2B33"), accent, 0.28f)
+    return widgetId to base.copy(
+        bgColorInt = tintedBg,
+        mutedColorInt = tintedTrack,
+        accentRedInt = accent
+    )
 }
 
 @Composable
@@ -75,54 +96,70 @@ private fun WidgetShell(
     }
 }
 
-// 1. Now Playing Small (2x2)
+// 1. Monotone Mini / Now Playing Small (2x2)
 class NowPlayingSmallWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
         val snap = WidgetStateStore.loadPlayback(context)
         val hasTrack = snap.title.isNotBlank()
-        val artBmp = WidgetBitmapRenderer.renderHalftoneArt(context, if (hasTrack) snap.albumId else 0L, 84f, palette, 28)
+        val (_, palette) = resolvePalette(context, id, if (hasTrack) snap.albumId else 0L)
+        val artBmp = WidgetBitmapRenderer.renderRoundedArtwork(
+            context = context,
+            albumId = if (hasTrack) snap.albumId else 0L,
+            sizeDp = 112f,
+            cornerDp = 22f
+        )
         val labelBmp = WidgetBitmapRenderer.renderDotoText(
             context,
-            if (hasTrack) snap.title.uppercase() else "NOTHING PLAYING",
+            if (hasTrack) snap.title.uppercase() else "MONOTONE",
             12f,
             palette.fgColorInt,
-            110f
+            116f
+        )
+        val subBmp = WidgetBitmapRenderer.renderDotoText(
+            context,
+            if (hasTrack) snap.artist.uppercase() else "TAP TO PLAY",
+            9f,
+            palette.secondaryColorInt,
+            90f
+        )
+        val pillPalette = palette.copy(
+            fgColorInt = if (palette.isLight) AndroidColor.WHITE else AndroidColor.BLACK
         )
         val playBmp = WidgetBitmapRenderer.renderGlyph(
             context,
             if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY,
-            26f,
-            palette,
+            20f,
+            pillPalette,
             active = false
         )
-        val liveDotBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.LIVE_DOT, 8f, palette, active = snap.isPlaying)
+        val pillBg = if (palette.key == "ADAPTIVE") Color(palette.accentRedInt) else Color(palette.accentRedInt)
         val openIntent = openRouteIntent(context, if (hasTrack) "now_playing" else null)
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, paddingDp = 12f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             provider = ImageProvider(artBmp),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = GlanceModifier.size(64.dp).cornerRadius(16.dp)
+                            modifier = GlanceModifier.size(72.dp).cornerRadius(18.dp)
                         )
                         Spacer(GlanceModifier.defaultWeight())
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(
-                                provider = ImageProvider(liveDotBmp),
-                                contentDescription = null,
-                                modifier = GlanceModifier.size(8.dp)
-                            )
-                            Spacer(GlanceModifier.height(6.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .size(42.dp)
+                                .cornerRadius(21.dp)
+                                .background(pillBg)
+                                .clickable(actionRunCallback<PlayPauseAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Image(
                                 provider = ImageProvider(playBmp),
                                 contentDescription = "Play/Pause",
-                                modifier = GlanceModifier.size(34.dp).clickable(actionRunCallback<PlayPauseAction>())
+                                modifier = GlanceModifier.size(20.dp)
                             )
                         }
                     }
@@ -131,7 +168,14 @@ class NowPlayingSmallWidget : GlanceAppWidget() {
                         provider = ImageProvider(labelBmp),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = GlanceModifier.fillMaxWidth().height(18.dp)
+                        modifier = GlanceModifier.fillMaxWidth().height(16.dp)
+                    )
+                    Spacer(GlanceModifier.height(2.dp))
+                    Image(
+                        provider = ImageProvider(subBmp),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.fillMaxWidth().height(12.dp)
                     )
                 }
             }
@@ -139,63 +183,83 @@ class NowPlayingSmallWidget : GlanceAppWidget() {
     }
 }
 
-// 2. Now Playing Medium (4x2)
+// 2. Monotone Expressive / Now Playing Medium (4x2)
 class NowPlayingMediumWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
         val snap = WidgetStateStore.loadPlayback(context)
         val hasTrack = snap.title.isNotBlank()
-        val artBmp = WidgetBitmapRenderer.renderHalftoneArt(context, if (hasTrack) snap.albumId else 0L, 96f, palette, 30)
+        val (_, palette) = resolvePalette(context, id, if (hasTrack) snap.albumId else 0L)
+        val artBmp = WidgetBitmapRenderer.renderRoundedArtwork(
+            context = context,
+            albumId = if (hasTrack) snap.albumId else 0L,
+            sizeDp = 104f,
+            cornerDp = 20f
+        )
         val titleBmp = WidgetBitmapRenderer.renderDotoText(
             context,
             if (hasTrack) snap.title.uppercase() else "NOTHING PLAYING",
-            15f,
+            14f,
             palette.fgColorInt,
-            180f
+            182f
         )
         val artistBmp = WidgetBitmapRenderer.renderDotoText(
             context,
             if (hasTrack) snap.artist.uppercase() else "TAP TO OPEN MONOTONE",
             10f,
             palette.secondaryColorInt,
-            180f
+            182f
         )
         val frac = if (hasTrack && snap.durationMs > 0L) snap.positionMs.toFloat() / snap.durationMs.toFloat() else 0f
-        val progBmp = WidgetBitmapRenderer.renderDottedProgress(context, frac, 22, 176f, 10f, palette)
-        val prevBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.PREV, 24f, palette)
-        val playBmp = WidgetBitmapRenderer.renderGlyph(context, if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY, 28f, palette)
-        val nextBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.NEXT, 24f, palette)
-        val liveDotBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.LIVE_DOT, 7f, palette, active = snap.isPlaying)
+        val progBmp = WidgetBitmapRenderer.renderWavyProgressBar(
+            context = context,
+            progress = frac,
+            widthDp = 176f,
+            heightDp = 14f,
+            activeColorInt = palette.accentRedInt,
+            trackColorInt = palette.mutedColorInt
+        )
+        val prevBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.PREV, 22f, palette)
+        val pillPalette = palette.copy(
+            fgColorInt = if (palette.isLight) AndroidColor.WHITE else AndroidColor.BLACK
+        )
+        val playBmp = WidgetBitmapRenderer.renderGlyph(context, if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY, 20f, pillPalette)
+        val nextBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.NEXT, 22f, palette)
         val openIntent = openRouteIntent(context, if (hasTrack) "now_playing" else null)
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, paddingDp = 14f, onClickIntent = openIntent) {
                 Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         provider = ImageProvider(artBmp),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = GlanceModifier.size(92.dp).cornerRadius(18.dp)
+                        modifier = GlanceModifier.size(96.dp).cornerRadius(20.dp)
                     )
                     Spacer(GlanceModifier.width(14.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(provider = ImageProvider(liveDotBmp), contentDescription = null, modifier = GlanceModifier.size(7.dp))
-                            Spacer(GlanceModifier.width(6.dp))
-                            Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.height(20.dp))
-                        }
+                        Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.height(19.dp))
                         Spacer(GlanceModifier.height(2.dp))
-                        Image(provider = ImageProvider(artistBmp), contentDescription = null, modifier = GlanceModifier.height(14.dp))
+                        Image(provider = ImageProvider(artistBmp), contentDescription = null, modifier = GlanceModifier.height(13.dp))
                         Spacer(GlanceModifier.height(8.dp))
-                        Image(provider = ImageProvider(progBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(10.dp))
+                        Image(provider = ImageProvider(progBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(14.dp))
                         Spacer(GlanceModifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(provider = ImageProvider(prevBmp), contentDescription = "Prev", modifier = GlanceModifier.size(28.dp).clickable(actionRunCallback<PrevTrackAction>()))
-                            Spacer(GlanceModifier.width(14.dp))
-                            Image(provider = ImageProvider(playBmp), contentDescription = "Play", modifier = GlanceModifier.size(32.dp).clickable(actionRunCallback<PlayPauseAction>()))
-                            Spacer(GlanceModifier.width(14.dp))
+                            Spacer(GlanceModifier.width(12.dp))
+                            Box(
+                                modifier = GlanceModifier
+                                    .width(48.dp)
+                                    .height(30.dp)
+                                    .cornerRadius(15.dp)
+                                    .background(Color(palette.accentRedInt))
+                                    .clickable(actionRunCallback<PlayPauseAction>()),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(provider = ImageProvider(playBmp), contentDescription = "Play", modifier = GlanceModifier.size(18.dp))
+                            }
+                            Spacer(GlanceModifier.width(12.dp))
                             Image(provider = ImageProvider(nextBmp), contentDescription = "Next", modifier = GlanceModifier.size(28.dp).clickable(actionRunCallback<NextTrackAction>()))
                         }
                     }
@@ -205,69 +269,93 @@ class NowPlayingMediumWidget : GlanceAppWidget() {
     }
 }
 
-// 3. Now Playing Large (4x4)
+// 3. Monotone Artwork Hero / Now Playing Large (4x4)
 class NowPlayingLargeWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
         val snap = WidgetStateStore.loadPlayback(context)
         val hasTrack = snap.title.isNotBlank()
+        val (_, palette) = resolvePalette(context, id, if (hasTrack) snap.albumId else 0L)
         val lyricOrNext = if (hasTrack) WidgetDataProvider.getActiveLyricOrNext(context, snap) else ""
 
-        val artBmp = WidgetBitmapRenderer.renderHalftoneArt(context, if (hasTrack) snap.albumId else 0L, 144f, palette, 36)
-        val titleBmp = WidgetBitmapRenderer.renderDotoText(context, if (hasTrack) snap.title.uppercase() else "NOTHING PLAYING", 17f, palette.fgColorInt, 240f, centered = true)
+        val artBmp = WidgetBitmapRenderer.renderRoundedArtwork(
+            context = context,
+            albumId = if (hasTrack) snap.albumId else 0L,
+            sizeDp = 152f,
+            cornerDp = 24f
+        )
+        val titleBmp = WidgetBitmapRenderer.renderDotoText(context, if (hasTrack) snap.title.uppercase() else "NOTHING PLAYING", 16f, palette.fgColorInt, 240f, centered = true)
         val artistBmp = WidgetBitmapRenderer.renderDotoText(context, if (hasTrack) snap.artist.uppercase() else "OPEN MONOTONE TO PLAY", 11f, palette.secondaryColorInt, 240f, centered = true)
         val subLineBmp = WidgetBitmapRenderer.renderDotoText(
             context,
             lyricOrNext.ifBlank { if (hasTrack) "NO SYNCED LYRICS" else "—" }.uppercase(),
             10f,
-            if (lyricOrNext.startsWith("UP NEXT:")) palette.secondaryColorInt else palette.fgColorInt,
+            if (lyricOrNext.startsWith("UP NEXT:")) palette.secondaryColorInt else palette.accentRedInt,
             240f,
             centered = true
         )
         val frac = if (hasTrack && snap.durationMs > 0L) snap.positionMs.toFloat() / snap.durationMs.toFloat() else 0f
-        val progBmp = WidgetBitmapRenderer.renderDottedProgress(context, frac, 30, 240f, 12f, palette)
+        val progBmp = WidgetBitmapRenderer.renderWavyProgressBar(
+            context = context,
+            progress = frac,
+            widthDp = 240f,
+            heightDp = 16f,
+            activeColorInt = palette.accentRedInt,
+            trackColorInt = palette.mutedColorInt
+        )
 
-        val shufBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.SHUFFLE, 22f, palette, active = snap.shuffleEnabled)
-        val prevBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.PREV, 26f, palette)
-        val playBmp = WidgetBitmapRenderer.renderGlyph(context, if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY, 34f, palette)
-        val nextBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.NEXT, 26f, palette)
+        val shufBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.SHUFFLE, 20f, palette, active = snap.shuffleEnabled)
+        val prevBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.PREV, 24f, palette)
+        val pillPalette = palette.copy(
+            fgColorInt = if (palette.isLight) AndroidColor.WHITE else AndroidColor.BLACK
+        )
+        val playBmp = WidgetBitmapRenderer.renderGlyph(context, if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY, 24f, pillPalette)
+        val nextBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.NEXT, 24f, palette)
         val repGlyph = when (snap.repeatMode) {
             1 -> WidgetGlyph.REPEAT_ALL
             2 -> WidgetGlyph.REPEAT_ONE
             else -> WidgetGlyph.REPEAT_OFF
         }
-        val repBmp = WidgetBitmapRenderer.renderGlyph(context, repGlyph, 22f, palette, active = snap.repeatMode != 0)
+        val repBmp = WidgetBitmapRenderer.renderGlyph(context, repGlyph, 20f, palette, active = snap.repeatMode != 0)
         val openIntent = openRouteIntent(context, if (hasTrack) "now_playing" else null)
 
         provideContent {
-            WidgetShell(palette = palette, paddingDp = 16f, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, paddingDp = 16f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
                         provider = ImageProvider(artBmp),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = GlanceModifier.size(136.dp).cornerRadius(22.dp)
+                        modifier = GlanceModifier.size(144.dp).cornerRadius(24.dp)
                     )
                     Spacer(GlanceModifier.height(10.dp))
-                    Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(22.dp))
+                    Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(21.dp))
                     Spacer(GlanceModifier.height(2.dp))
-                    Image(provider = ImageProvider(artistBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(15.dp))
-                    Spacer(GlanceModifier.height(6.dp))
-                    Image(provider = ImageProvider(subLineBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(15.dp))
+                    Image(provider = ImageProvider(artistBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(14.dp))
+                    Spacer(GlanceModifier.height(5.dp))
+                    Image(provider = ImageProvider(subLineBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(14.dp))
                     Spacer(GlanceModifier.defaultWeight())
-                    Image(provider = ImageProvider(progBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(12.dp))
+                    Image(provider = ImageProvider(progBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(16.dp))
                     Spacer(GlanceModifier.height(10.dp))
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(GlanceModifier.defaultWeight())
                         Image(provider = ImageProvider(shufBmp), contentDescription = "Shuffle", modifier = GlanceModifier.size(26.dp).clickable(actionRunCallback<ToggleShuffleAction>()))
                         Spacer(GlanceModifier.defaultWeight())
-                        Image(provider = ImageProvider(prevBmp), contentDescription = "Prev", modifier = GlanceModifier.size(30.dp).clickable(actionRunCallback<PrevTrackAction>()))
+                        Image(provider = ImageProvider(prevBmp), contentDescription = "Prev", modifier = GlanceModifier.size(28.dp).clickable(actionRunCallback<PrevTrackAction>()))
                         Spacer(GlanceModifier.defaultWeight())
-                        Image(provider = ImageProvider(playBmp), contentDescription = "Play", modifier = GlanceModifier.size(38.dp).clickable(actionRunCallback<PlayPauseAction>()))
+                        Box(
+                            modifier = GlanceModifier
+                                .size(48.dp)
+                                .cornerRadius(16.dp)
+                                .background(Color(palette.accentRedInt))
+                                .clickable(actionRunCallback<PlayPauseAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(provider = ImageProvider(playBmp), contentDescription = "Play", modifier = GlanceModifier.size(24.dp))
+                        }
                         Spacer(GlanceModifier.defaultWeight())
-                        Image(provider = ImageProvider(nextBmp), contentDescription = "Next", modifier = GlanceModifier.size(30.dp).clickable(actionRunCallback<NextTrackAction>()))
+                        Image(provider = ImageProvider(nextBmp), contentDescription = "Next", modifier = GlanceModifier.size(28.dp).clickable(actionRunCallback<NextTrackAction>()))
                         Spacer(GlanceModifier.defaultWeight())
                         Image(provider = ImageProvider(repBmp), contentDescription = "Repeat", modifier = GlanceModifier.size(26.dp).clickable(actionRunCallback<CycleRepeatAction>()))
                         Spacer(GlanceModifier.defaultWeight())
@@ -285,18 +373,19 @@ class RecentlyPlayedWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
+        val snap = WidgetStateStore.loadPlayback(context)
+        val (_, palette) = resolvePalette(context, id, snap.albumId)
         val songs = WidgetDataProvider.getRecentSongs(context, limit = 8)
         val headerBmp = WidgetBitmapRenderer.renderDotoText(context, "RECENTLY PLAYED", 12f, palette.fgColorInt, 200f)
         val emptyBmp = WidgetBitmapRenderer.renderDotoText(context, "NO RECENT TRACKS", 11f, palette.secondaryColorInt, 200f, centered = true)
         val tiles = songs.map { s ->
-            s to WidgetBitmapRenderer.renderHalftoneArt(context, s.albumId, 58f, palette, 22)
+            s to WidgetBitmapRenderer.renderRoundedArtwork(context, s.albumId, 58f, 14f)
         }
         val openIntent = openRouteIntent(context, null)
 
         provideContent {
             val isLarge = LocalSize.current.height >= 180.dp
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Image(provider = ImageProvider(headerBmp), contentDescription = null, modifier = GlanceModifier.height(16.dp))
                     Spacer(GlanceModifier.height(8.dp))
@@ -350,7 +439,8 @@ class DailyFiveWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
+        val snap = WidgetStateStore.loadPlayback(context)
+        val (_, palette) = resolvePalette(context, id, snap.albumId)
         val songs: List<SongEntity> = WidgetDataProvider.getDailyFive(context)
         val headerBmp = WidgetBitmapRenderer.renderDotoText(context, "DAILY 5", 13f, palette.fgColorInt, 180f)
         val emptyBmp = WidgetBitmapRenderer.renderDotoText(context, "SCAN LIBRARY FOR DAILY 5", 11f, palette.secondaryColorInt, 220f, centered = true)
@@ -363,7 +453,7 @@ class DailyFiveWidget : GlanceAppWidget() {
         val openIntent = openRouteIntent(context, null)
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Image(provider = ImageProvider(headerBmp), contentDescription = null, modifier = GlanceModifier.height(18.dp))
                     Spacer(GlanceModifier.height(6.dp))
@@ -397,7 +487,8 @@ class MonthlyTopFiveWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (widgetId, palette) = resolvePalette(context, id)
+        val snap = WidgetStateStore.loadPlayback(context)
+        val (widgetId, palette) = resolvePalette(context, id, snap.albumId)
         val activeTab = if (widgetId != -1) WidgetStateStore.getMonthlyTab(context, widgetId) else 0
         val items = WidgetDataProvider.getMonthlyTopFive(context, activeTab)
 
@@ -422,7 +513,7 @@ class MonthlyTopFiveWidget : GlanceAppWidget() {
         val openIntent = openRouteIntent(context, "wrapped")
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Image(provider = ImageProvider(headerBmp), contentDescription = null, modifier = GlanceModifier.height(16.dp))
@@ -468,29 +559,35 @@ class FavoritesMixWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
+        val snap = WidgetStateStore.loadPlayback(context)
+        val (_, palette) = resolvePalette(context, id, snap.albumId)
         val favCount = WidgetDataProvider.getFavoritesCount(context)
         val titleBmp = WidgetBitmapRenderer.renderDotoText(context, "FAVORITES", 13f, palette.fgColorInt, 110f)
         val subBmp = WidgetBitmapRenderer.renderDotoText(context, "$favCount TRACKS", 10f, palette.secondaryColorInt, 110f)
-        val shufBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.SHUFFLE, 34f, palette, active = true)
+        val pillPalette = palette.copy(
+            fgColorInt = if (palette.isLight) AndroidColor.WHITE else AndroidColor.BLACK
+        )
+        val shufBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.SHUFFLE, 20f, pillPalette, active = false)
         val openIntent = openRouteIntent(context, null)
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
-                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.height(18.dp))
-                        Spacer(GlanceModifier.defaultWeight())
-                    }
+                    Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.height(18.dp))
                     Image(provider = ImageProvider(subBmp), contentDescription = null, modifier = GlanceModifier.height(14.dp))
                     Spacer(GlanceModifier.defaultWeight())
-                    Box(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .clickable(actionRunCallback<PlayFavoritesMixAction>()),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Image(provider = ImageProvider(shufBmp), contentDescription = "Shuffle Favorites", modifier = GlanceModifier.size(40.dp))
+                    Row(modifier = GlanceModifier.fillMaxWidth()) {
+                        Spacer(GlanceModifier.defaultWeight())
+                        Box(
+                            modifier = GlanceModifier
+                                .size(42.dp)
+                                .cornerRadius(21.dp)
+                                .background(Color(palette.accentRedInt))
+                                .clickable(actionRunCallback<PlayFavoritesMixAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(provider = ImageProvider(shufBmp), contentDescription = "Shuffle Favorites", modifier = GlanceModifier.size(20.dp))
+                        }
                     }
                 }
             }
@@ -498,40 +595,74 @@ class FavoritesMixWidget : GlanceAppWidget() {
     }
 }
 
-// 8. Quick Controls Bar (4x1)
+// 8. Monotone Slim / Quick Controls Bar (4x1)
 class QuickControlsWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
         val snap = WidgetStateStore.loadPlayback(context)
         val hasTrack = snap.title.isNotBlank()
-        val labelText = if (hasTrack) "${snap.title} — ${snap.artist}".uppercase() else "NOTHING PLAYING"
-        val titleBmp = WidgetBitmapRenderer.renderDotoText(context, labelText, 12f, palette.fgColorInt, 160f)
+        val (_, palette) = resolvePalette(context, id, if (hasTrack) snap.albumId else 0L)
+        val artBmp = WidgetBitmapRenderer.renderRoundedArtwork(
+            context = context,
+            albumId = if (hasTrack) snap.albumId else 0L,
+            sizeDp = 42f,
+            cornerDp = 12f
+        )
+        val labelText = if (hasTrack) snap.title.uppercase() else "NOTHING PLAYING"
+        val artistText = if (hasTrack) snap.artist.uppercase() else "MONOTONE"
+        val titleBmp = WidgetBitmapRenderer.renderDotoText(context, labelText, 12f, palette.fgColorInt, 140f)
+        val artistBmp = WidgetBitmapRenderer.renderDotoText(context, artistText, 9f, palette.secondaryColorInt, 140f)
         val frac = if (hasTrack && snap.durationMs > 0L) snap.positionMs.toFloat() / snap.durationMs.toFloat() else 0f
-        val progBmp = WidgetBitmapRenderer.renderDottedProgress(context, frac, 18, 156f, 6f, palette)
-        val prevBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.PREV, 22f, palette)
-        val playBmp = WidgetBitmapRenderer.renderGlyph(context, if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY, 24f, palette)
-        val nextBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.NEXT, 22f, palette)
-        val liveDotBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.LIVE_DOT, 7f, palette, active = snap.isPlaying)
+        val progBmp = WidgetBitmapRenderer.renderWavyProgressBar(
+            context = context,
+            progress = frac,
+            widthDp = 180f,
+            heightDp = 8f,
+            activeColorInt = palette.accentRedInt,
+            trackColorInt = palette.mutedColorInt
+        )
+        val prevBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.PREV, 18f, palette)
+        val pillPalette = palette.copy(
+            fgColorInt = if (palette.isLight) AndroidColor.WHITE else AndroidColor.BLACK
+        )
+        val playBmp = WidgetBitmapRenderer.renderGlyph(context, if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY, 18f, pillPalette)
+        val nextBmp = WidgetBitmapRenderer.renderGlyph(context, WidgetGlyph.NEXT, 18f, palette)
         val openIntent = openRouteIntent(context, if (hasTrack) "now_playing" else null)
 
         provideContent {
-            WidgetShell(palette = palette, cornerDp = 28f, paddingDp = 12f, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, paddingDp = 10f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                        Image(provider = ImageProvider(liveDotBmp), contentDescription = null, modifier = GlanceModifier.size(7.dp))
-                        Spacer(GlanceModifier.width(8.dp))
-                        Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.defaultWeight().height(18.dp))
-                        Spacer(GlanceModifier.width(8.dp))
-                        Image(provider = ImageProvider(prevBmp), contentDescription = "Prev", modifier = GlanceModifier.size(26.dp).clickable(actionRunCallback<PrevTrackAction>()))
+                        Image(
+                            provider = ImageProvider(artBmp),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = GlanceModifier.size(38.dp).cornerRadius(12.dp)
+                        )
+                        Spacer(GlanceModifier.width(10.dp))
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Image(provider = ImageProvider(titleBmp), contentDescription = null, modifier = GlanceModifier.height(15.dp))
+                            Image(provider = ImageProvider(artistBmp), contentDescription = null, modifier = GlanceModifier.height(11.dp))
+                        }
                         Spacer(GlanceModifier.width(6.dp))
-                        Image(provider = ImageProvider(playBmp), contentDescription = "Play", modifier = GlanceModifier.size(28.dp).clickable(actionRunCallback<PlayPauseAction>()))
+                        Image(provider = ImageProvider(prevBmp), contentDescription = "Prev", modifier = GlanceModifier.size(24.dp).clickable(actionRunCallback<PrevTrackAction>()))
                         Spacer(GlanceModifier.width(6.dp))
-                        Image(provider = ImageProvider(nextBmp), contentDescription = "Next", modifier = GlanceModifier.size(26.dp).clickable(actionRunCallback<NextTrackAction>()))
+                        Box(
+                            modifier = GlanceModifier
+                                .size(34.dp)
+                                .cornerRadius(17.dp)
+                                .background(Color(palette.accentRedInt))
+                                .clickable(actionRunCallback<PlayPauseAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(provider = ImageProvider(playBmp), contentDescription = "Play", modifier = GlanceModifier.size(16.dp))
+                        }
+                        Spacer(GlanceModifier.width(6.dp))
+                        Image(provider = ImageProvider(nextBmp), contentDescription = "Next", modifier = GlanceModifier.size(24.dp).clickable(actionRunCallback<NextTrackAction>()))
                     }
-                    Spacer(GlanceModifier.height(4.dp))
-                    Image(provider = ImageProvider(progBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(6.dp))
+                    Spacer(GlanceModifier.height(3.dp))
+                    Image(provider = ImageProvider(progBmp), contentDescription = null, modifier = GlanceModifier.fillMaxWidth().height(8.dp))
                 }
             }
         }
@@ -543,7 +674,8 @@ class ListeningTimeWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
+        val snap = WidgetStateStore.loadPlayback(context)
+        val (_, palette) = resolvePalette(context, id, snap.albumId)
         val stats = WidgetDataProvider.getListeningTimeStats(context)
         val headerBmp = WidgetBitmapRenderer.renderDotoText(context, "TODAY", 10f, palette.secondaryColorInt, 100f)
         val numBmp = WidgetBitmapRenderer.renderDotoText(context, "${stats.todayMinutes}M", 26f, palette.fgColorInt, 110f)
@@ -551,7 +683,7 @@ class ListeningTimeWidget : GlanceAppWidget() {
         val openIntent = openRouteIntent(context, "wrapped")
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Image(provider = ImageProvider(headerBmp), contentDescription = null, modifier = GlanceModifier.height(14.dp))
                     Image(provider = ImageProvider(numBmp), contentDescription = null, modifier = GlanceModifier.height(34.dp))
@@ -568,7 +700,8 @@ class WrappedCountdownWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val (_, palette) = resolvePalette(context, id)
+        val snap = WidgetStateStore.loadPlayback(context)
+        val (_, palette) = resolvePalette(context, id, snap.albumId)
         val data = WidgetDataProvider.getWrappedCountdown()
         val labelBmp = WidgetBitmapRenderer.renderDotoText(
             context,
@@ -595,7 +728,7 @@ class WrappedCountdownWidget : GlanceAppWidget() {
         val openIntent = openRouteIntent(context, "wrapped")
 
         provideContent {
-            WidgetShell(palette = palette, onClickIntent = openIntent) {
+            WidgetShell(palette = palette, cornerDp = 28f, onClickIntent = openIntent) {
                 Column(modifier = GlanceModifier.fillMaxSize()) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Image(provider = ImageProvider(labelBmp), contentDescription = null, modifier = GlanceModifier.height(14.dp))

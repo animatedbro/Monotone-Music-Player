@@ -1,5 +1,7 @@
 package com.nothing.music.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
@@ -8,8 +10,30 @@ enum class WidgetThemeOption(val label: String) {
     SYSTEM("SYSTEM"),
     BLACK("BLACK"),
     WHITE("WHITE"),
-    TRANSPARENT("TRANSPARENT")
+    TRANSPARENT("TRANSPARENT"),
+    ADAPTIVE("ADAPTIVE")
 }
+
+enum class WidgetProgressMode(val label: String, val intervalMs: Long) {
+    BATTERY_SAVER("Battery saver", 15_000L),
+    BALANCED("Balanced", 7_000L),
+    SMOOTH("Smooth", 2_000L)
+}
+
+data class ActiveWidgetInfo(
+    val appWidgetId: Int,
+    val title: String,
+    val sizeLabel: String,
+    val receiverClass: Class<*>
+)
+
+data class WidgetCatalogItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val sizeLabel: String,
+    val receiverClass: Class<*>
+)
 
 data class WidgetPalette(
     val key: String,
@@ -43,6 +67,16 @@ object WidgetThemeResolver {
                 secondaryColorInt = AndroidColor.parseColor("#666666"),
                 mutedColorInt = AndroidColor.parseColor("#D4D4D4"),
                 borderColorInt = AndroidColor.parseColor("#E2E2E2")
+            )
+            WidgetThemeOption.ADAPTIVE -> WidgetPalette(
+                key = "ADAPTIVE",
+                isTransparent = false,
+                isLight = false,
+                bgColorInt = AndroidColor.parseColor("#18181D"),
+                fgColorInt = AndroidColor.parseColor("#FFFFFF"),
+                secondaryColorInt = AndroidColor.parseColor("#BDBDC6"),
+                mutedColorInt = AndroidColor.parseColor("#383842"),
+                borderColorInt = AndroidColor.parseColor("#2E2E36")
             )
             WidgetThemeOption.TRANSPARENT -> WidgetPalette(
                 key = "TRANSPARENT",
@@ -98,6 +132,7 @@ object WidgetStateStore {
     private const val K_DEFAULT_THEME = "default_widget_theme"
     private const val K_THEME_PREFIX = "widget_theme_"
     private const val K_MONTHLY_TAB_PREFIX = "monthly_tab_"
+    private const val K_PROGRESS_MODE = "progress_update_mode"
 
     fun savePlayback(
         context: Context,
@@ -191,5 +226,52 @@ object WidgetStateStore {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .putInt("$K_MONTHLY_TAB_PREFIX$appWidgetId", tab.coerceIn(0, 2))
             .apply()
+    }
+
+    fun getProgressMode(context: Context): WidgetProgressMode {
+        val name = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .getString(K_PROGRESS_MODE, WidgetProgressMode.BALANCED.name)
+        return runCatching { WidgetProgressMode.valueOf(name ?: "BALANCED") }
+            .getOrDefault(WidgetProgressMode.BALANCED)
+    }
+
+    fun setProgressMode(context: Context, mode: WidgetProgressMode) {
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+            .putString(K_PROGRESS_MODE, mode.name)
+            .apply()
+    }
+
+    val catalog: List<WidgetCatalogItem> = listOf(
+        WidgetCatalogItem("np_small", "Monotone Mini", "Compact artwork player", "2×2", NowPlayingSmallReceiver::class.java),
+        WidgetCatalogItem("quick_controls", "Monotone Slim", "Slim one-row controls", "4×1", QuickControlsReceiver::class.java),
+        WidgetCatalogItem("np_medium", "Monotone Expressive", "Wavy progress player", "4×2", NowPlayingMediumReceiver::class.java),
+        WidgetCatalogItem("np_large", "Monotone Artwork Hero", "Large art, lyrics & controls", "4×4", NowPlayingLargeReceiver::class.java),
+        WidgetCatalogItem("recent", "Recently Played", "Halftone track grid", "4×2", RecentlyPlayedReceiver::class.java),
+        WidgetCatalogItem("daily_five", "Daily 5", "Numbered daily picks", "4×3", DailyFiveReceiver::class.java),
+        WidgetCatalogItem("monthly_top", "Monthly Top 5", "Top songs, artists & genres", "4×3", MonthlyTopFiveReceiver::class.java),
+        WidgetCatalogItem("favorites_mix", "Favorites Mix", "One-tap favorite shuffle", "2×2", FavoritesMixReceiver::class.java),
+        WidgetCatalogItem("listening_time", "Listening Time", "7-day dot chart", "2×2", ListeningTimeReceiver::class.java),
+        WidgetCatalogItem("wrapped", "Wrapped Countdown", "Countdown to December recap", "2×2", WrappedCountdownReceiver::class.java)
+    )
+
+    fun getActiveWidgets(context: Context): List<ActiveWidgetInfo> {
+        val mgr = AppWidgetManager.getInstance(context)
+        val result = mutableListOf<ActiveWidgetInfo>()
+        catalog.forEach { item ->
+            val ids = runCatching {
+                mgr.getAppWidgetIds(ComponentName(context, item.receiverClass))
+            }.getOrDefault(IntArray(0))
+            ids.forEach { id ->
+                result.add(
+                    ActiveWidgetInfo(
+                        appWidgetId = id,
+                        title = item.title,
+                        sizeLabel = item.sizeLabel,
+                        receiverClass = item.receiverClass
+                    )
+                )
+            }
+        }
+        return result
     }
 }

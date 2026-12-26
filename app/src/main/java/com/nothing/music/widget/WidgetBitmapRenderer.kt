@@ -414,4 +414,154 @@ object WidgetBitmapRenderer {
         cache.put(key, bmp)
         return bmp
     }
+
+    /**
+     * Renders an expressive Material 3-style sinusoidal wavy progress bar for Glance widgets.
+     */
+    fun renderWavyProgressBar(
+        context: Context,
+        progress: Float,
+        widthDp: Float,
+        heightDp: Float = 14f,
+        activeColorInt: Int,
+        trackColorInt: Int,
+        animatePhase: Float = 0f
+    ): Bitmap {
+        val w = dpToPx(context, widthDp).coerceAtLeast(40)
+        val h = dpToPx(context, heightDp).coerceAtLeast(12)
+        val clamped = progress.coerceIn(0f, 1f)
+        val bucket = (clamped * 100f).toInt()
+        val key = "wavy_${w}_${h}_${bucket}_${activeColorInt}_${trackColorInt}"
+        cache.get(key)?.let { return it }
+
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val cy = h / 2f
+        val stroke = (h * 0.22f).coerceAtLeast(2.5f)
+        val pad = stroke
+        val usableW = (w - pad * 2f).coerceAtLeast(1f)
+        val splitX = pad + usableW * clamped
+
+        // Unplayed straight track
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = trackColorInt
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        if (splitX < w - pad) {
+            canvas.drawLine(splitX, cy, w - pad, cy, trackPaint)
+        }
+
+        // Played wavy track
+        val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = activeColorInt
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        if (clamped > 0.005f) {
+            val amp = (h * 0.26f).coerceAtLeast(2f)
+            val wavelength = (h * 1.9f).coerceAtLeast(12f)
+            val path = Path()
+            var x = pad
+            val step = 2f
+            var first = true
+            while (x <= splitX) {
+                val y = cy + (kotlin.math.sin(((x - pad) / wavelength * 2f * Math.PI) + animatePhase) * amp).toFloat()
+                if (first) {
+                    path.moveTo(x, y)
+                    first = false
+                } else {
+                    path.lineTo(x, y)
+                }
+                x += step
+            }
+            canvas.drawPath(path, wavePaint)
+        }
+
+        // Soft glowing thumb dot
+        val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = activeColorInt
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(splitX, cy, stroke * 1.15f, thumbPaint)
+
+        cache.put(key, bmp)
+        return bmp
+    }
+
+    /**
+     * Renders a crisp rounded-corner album artwork bitmap for expressive widgets.
+     */
+    fun renderRoundedArtwork(
+        context: Context,
+        albumId: Long,
+        sizeDp: Float,
+        cornerDp: Float = 16f,
+        grayscale: Boolean = false
+    ): Bitmap {
+        val px = dpToPx(context, sizeDp).coerceAtLeast(32)
+        val r = dpToPx(context, cornerDp).toFloat()
+        val key = "rart_${albumId}_${px}_${r.toInt()}_$grayscale"
+        cache.get(key)?.let { return it }
+
+        val src = decodeSmallAlbumArt(context, albumId, px)
+        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val path = Path().apply {
+            addRoundRect(0f, 0f, px.toFloat(), px.toFloat(), r, r, Path.Direction.CW)
+        }
+        canvas.clipPath(path)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (grayscale) {
+            val cm = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+            paint.colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+        }
+        if (src != null) {
+            val scale = max(px.toFloat() / src.width, px.toFloat() / src.height)
+            val dw = src.width * scale
+            val dh = src.height * scale
+            val dx = (px - dw) / 2f
+            val dy = (px - dh) / 2f
+            canvas.drawBitmap(src, null, android.graphics.RectF(dx, dy, dx + dw, dy + dh), paint)
+        } else {
+            paint.color = Color.parseColor("#24242A")
+            canvas.drawRect(0f, 0f, px.toFloat(), px.toFloat(), paint)
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#44444E") }
+            canvas.drawCircle(px / 2f, px / 2f, px * 0.22f, dotPaint)
+        }
+
+        cache.put(key, out)
+        return out
+    }
+
+    /**
+     * Extracts a vibrant yet readable accent color from the album artwork for Adaptive widgets.
+     */
+    fun extractAdaptiveAccent(context: Context, albumId: Long, fallback: Int = Color.parseColor("#E6E6EE")): Int {
+        if (albumId <= 0L) return fallback
+        val src = decodeSmallAlbumArt(context, albumId, 48) ?: return fallback
+        var bestColor = fallback
+        var bestScore = -1f
+        val hsv = FloatArray(3)
+        for (y in 0 until src.height step 4) {
+            for (x in 0 until src.width step 4) {
+                val c = src.getPixel(x, y)
+                Color.colorToHSV(c, hsv)
+                val sat = hsv[1]
+                val valB = hsv[2]
+                val score = sat * (if (valB in 0.35f..0.95f) 1.3f else 0.5f)
+                if (score > bestScore && sat > 0.18f && valB > 0.25f) {
+                    bestScore = score
+                    hsv[2] = valB.coerceIn(0.72f, 0.94f)
+                    hsv[1] = sat.coerceIn(0.28f, 0.65f)
+                    bestColor = Color.HSVToColor(hsv)
+                }
+            }
+        }
+        return bestColor
+    }
 }

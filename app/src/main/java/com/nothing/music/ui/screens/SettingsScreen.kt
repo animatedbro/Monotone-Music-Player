@@ -102,13 +102,15 @@ fun SettingsScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showBeta by remember { mutableStateOf(false) }
     var showBackupRestore by remember { mutableStateOf(false) }
+    var showWidgetStudio by remember { mutableStateOf(false) }
 
-    MonotonePredictiveBackHandler(enabled = showEq || showBeta || showResetConfirm || showBackupRestore) {
+    MonotonePredictiveBackHandler(enabled = showEq || showBeta || showResetConfirm || showBackupRestore || showWidgetStudio) {
         when {
             showEq -> showEq = false
             showBeta -> showBeta = false
             showResetConfirm -> showResetConfirm = false
             showBackupRestore -> showBackupRestore = false
+            showWidgetStudio -> showWidgetStudio = false
         }
     }
 
@@ -292,12 +294,47 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SectionHeader("WIDGETS")
                     Spacer(Modifier.height(6.dp))
+                    val activeWidgetCount = remember { WidgetStateStore.getActiveWidgets(context).size }
+                    val studioProgressMode = remember { WidgetStateStore.getProgressMode(context) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.surface)
+                            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                            .clickable { showWidgetStudio = true }
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "WIDGET STUDIO",
+                                fontFamily = DotMatrixFont,
+                                fontSize = 15.sp,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                "$activeWidgetCount ACTIVE · ${studioProgressMode.label.uppercase()} UPDATES · 10 STYLES",
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 9.sp,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            "OPEN ->",
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 10.sp,
+                            color = NothingRed
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     var defaultWidgetTheme by remember { mutableStateOf(WidgetStateStore.getDefaultTheme(context)) }
                     Text("DEFAULT WIDGET LOOK", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                     Spacer(Modifier.height(4.dp))
                     NothingSegmentedControl(
-                        items = listOf("SYS", "BLACK", "WHITE", "TRANS"),
-                        selectedIndex = defaultWidgetTheme.ordinal,
+                        items = listOf("SYS", "BLK", "WHT", "TRN", "ADPT"),
+                        selectedIndex = defaultWidgetTheme.ordinal.coerceIn(0, WidgetThemeOption.entries.lastIndex),
                         onSelect = { idx ->
                             val opt = WidgetThemeOption.entries[idx]
                             defaultWidgetTheme = opt
@@ -317,7 +354,7 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "10 MONOCHROME DOT-MATRIX WIDGETS: LONG-PRESS HOME SCREEN -> WIDGETS -> MONOTONE. LONG-PRESS ANY WIDGET TO SWITCH BETWEEN SYSTEM, BLACK, WHITE, OR TRANSPARENT.",
+                        "OPEN WIDGET STUDIO TO ADD, CUSTOMIZE, AND TUNE PROGRESS BAR UPDATES FOR ALL 10 MONOTONE WIDGETS.",
                         fontFamily = SpaceMonoFont,
                         fontSize = 9.sp,
                         color = colors.textSecondary
@@ -571,6 +608,13 @@ fun SettingsScreen(
 
     if (showBackupRestore) {
         BackupRestoreScreen(vm = vm, onBack = { showBackupRestore = false })
+    }
+
+    if (showWidgetStudio) {
+        WidgetStudioScreen(
+            onBack = { showWidgetStudio = false },
+            onShowMessage = { vm.showMessage(it) }
+        )
     }
 
     if (showEq) {
