@@ -104,7 +104,7 @@ fun WidgetStudioScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .background(colors.background)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
