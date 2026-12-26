@@ -184,6 +184,7 @@ object WidgetUpdater {
 
     private suspend fun updatePlayerWidgets(context: Context) {
         runCatching { NowPlayingSmallWidget().updateAll(context) }
+        runCatching { NowPlayingVinylWidget().updateAll(context) }
         runCatching { NowPlayingMediumWidget().updateAll(context) }
         runCatching { NowPlayingLargeWidget().updateAll(context) }
         runCatching { QuickControlsWidget().updateAll(context) }

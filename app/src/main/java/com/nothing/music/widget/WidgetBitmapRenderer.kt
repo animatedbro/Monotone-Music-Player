@@ -564,4 +564,92 @@ object WidgetBitmapRenderer {
         }
         return bestColor
     }
+
+    /**
+     * Renders a circular vinyl record with concentric grooves and centered circular album artwork.
+     */
+    fun renderVinylRecord(
+        context: Context,
+        albumId: Long,
+        sizeDp: Float = 136f,
+        ringColorInt: Int = Color.parseColor("#E6C6A8")
+    ): Bitmap {
+        val px = dpToPx(context, sizeDp).coerceAtLeast(64)
+        val key = "vinyl_${albumId}_${px}_$ringColorInt"
+        cache.get(key)?.let { if (!it.isRecycled) return it }
+
+        val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val cx = px / 2f
+        val cy = px / 2f
+        val outerR = px * 0.48f
+
+        // Base vinyl disc
+        val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.parseColor("#181514")
+        }
+        canvas.drawCircle(cx, cy, outerR, discPaint)
+
+        // Subtle outer rim highlight
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(1.5f, px * 0.008f)
+            color = Color.parseColor("#35302E")
+        }
+        canvas.drawCircle(cx, cy, outerR - rimPaint.strokeWidth, rimPaint)
+
+        // Concentric vinyl grooves
+        val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(1f, px * 0.004f)
+        }
+        val labelR = outerR * 0.54f
+        var r = labelR + (outerR - labelR) * 0.14f
+        var idx = 0
+        while (r < outerR * 0.96f) {
+            groovePaint.color = if (idx % 3 == 0) Color.parseColor("#2B2624") else Color.parseColor("#211D1C")
+            canvas.drawCircle(cx, cy, r, groovePaint)
+            r += outerR * 0.045f
+            idx++
+        }
+
+        // Accent ring around inner album label
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(2f, px * 0.014f)
+            color = ringColorInt
+        }
+        canvas.drawCircle(cx, cy, labelR + ringPaint.strokeWidth * 0.5f, ringPaint)
+
+        // Centered circular album artwork
+        canvas.save()
+        val clipPath = Path().apply {
+            addCircle(cx, cy, labelR, Path.Direction.CW)
+        }
+        canvas.clipPath(clipPath)
+        val artSize = (labelR * 2f).toInt().coerceAtLeast(32)
+        val src = if (albumId > 0L) decodeSmallAlbumArt(context, albumId, artSize) else null
+        val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (src != null) {
+            val scale = max(artSize.toFloat() / src.width, artSize.toFloat() / src.height)
+            val dw = src.width * scale
+            val dh = src.height * scale
+            val dx = cx - dw / 2f
+            val dy = cy - dh / 2f
+            canvas.drawBitmap(src, null, android.graphics.RectF(dx, dy, dx + dw, dy + dh), artPaint)
+        } else {
+            artPaint.color = Color.parseColor("#2A2625")
+            canvas.drawCircle(cx, cy, labelR, artPaint)
+            val holePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ringColorInt
+                alpha = 180
+            }
+            canvas.drawCircle(cx, cy, labelR * 0.14f, holePaint)
+        }
+        canvas.restore()
+
+        cache.put(key, out)
+        return out
+    }
 }

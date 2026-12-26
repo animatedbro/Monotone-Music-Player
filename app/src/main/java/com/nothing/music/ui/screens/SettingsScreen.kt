@@ -315,7 +315,7 @@ fun SettingsScreen(
                                 color = colors.textPrimary
                             )
                             Text(
-                                "$activeWidgetCount ACTIVE · ${studioProgressMode.label.uppercase()} UPDATES · 10 STYLES",
+                                "$activeWidgetCount ACTIVE · ${studioProgressMode.label.uppercase()} UPDATES · ${WidgetStateStore.catalog.size} STYLES",
                                 fontFamily = SpaceMonoFont,
                                 fontSize = 9.sp,
                                 color = colors.textSecondary
@@ -354,7 +354,7 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "OPEN WIDGET STUDIO TO ADD, CUSTOMIZE, AND TUNE PROGRESS BAR UPDATES FOR ALL 10 MONOTONE WIDGETS.",
+                        "OPEN WIDGET STUDIO TO ADD, CUSTOMIZE, AND TUNE PROGRESS BAR UPDATES FOR ALL ${WidgetStateStore.catalog.size} MONOTONE WIDGETS.",
                         fontFamily = SpaceMonoFont,
                         fontSize = 9.sp,
                         color = colors.textSecondary

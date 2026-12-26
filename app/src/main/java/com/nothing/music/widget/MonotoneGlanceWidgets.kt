@@ -744,3 +744,74 @@ class WrappedCountdownWidget : GlanceAppWidget() {
         }
     }
 }
+
+// 11. Monotone Vinyl / Record-Style Artwork Player (2x2)
+class NowPlayingVinylWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val snap = WidgetStateStore.loadPlayback(context)
+        val hasTrack = snap.title.isNotBlank()
+        val (_, palette) = resolvePalette(context, id, if (hasTrack) snap.albumId else 0L)
+        val accent = if (palette.key == "ADAPTIVE") {
+            palette.accentRedInt
+        } else if (hasTrack) {
+            WidgetBitmapRenderer.extractAdaptiveAccent(
+                context,
+                snap.albumId,
+                fallback = AndroidColor.parseColor("#FFC596")
+            )
+        } else {
+            palette.accentRedInt
+        }
+        val vinylBmp = WidgetBitmapRenderer.renderVinylRecord(
+            context = context,
+            albumId = if (hasTrack) snap.albumId else 0L,
+            sizeDp = 136f,
+            ringColorInt = accent
+        )
+        val pillPalette = palette.copy(
+            fgColorInt = AndroidColor.parseColor("#181514")
+        )
+        val playBmp = WidgetBitmapRenderer.renderGlyph(
+            context,
+            if (snap.isPlaying) WidgetGlyph.PAUSE else WidgetGlyph.PLAY,
+            20f,
+            pillPalette,
+            active = false
+        )
+        val openIntent = openRouteIntent(context, if (hasTrack) "now_playing" else null)
+
+        provideContent {
+            WidgetShell(palette = palette, cornerDp = 28f, paddingDp = 10f, onClickIntent = openIntent) {
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Image(
+                        provider = ImageProvider(vinylBmp),
+                        contentDescription = if (hasTrack) "${snap.title} vinyl" else "Monotone Vinyl",
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = GlanceModifier.fillMaxSize(),
+                        contentAlignment = Alignment.BottomEnd
+                    ) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(44.dp)
+                                .cornerRadius(22.dp)
+                                .background(Color(accent))
+                                .clickable(actionRunCallback<PlayPauseAction>()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                provider = ImageProvider(playBmp),
+                                contentDescription = "Play/Pause",
+                                modifier = GlanceModifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

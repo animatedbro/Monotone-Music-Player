@@ -243,6 +243,7 @@ object WidgetStateStore {
 
     val catalog: List<WidgetCatalogItem> = listOf(
         WidgetCatalogItem("np_small", "Monotone Mini", "Compact artwork player", "2×2", NowPlayingSmallReceiver::class.java),
+        WidgetCatalogItem("np_vinyl", "Monotone Vinyl", "Record-style artwork player", "2×2", NowPlayingVinylReceiver::class.java),
         WidgetCatalogItem("quick_controls", "Monotone Slim", "Slim one-row controls", "4×1", QuickControlsReceiver::class.java),
         WidgetCatalogItem("np_medium", "Monotone Expressive", "Wavy progress player", "4×2", NowPlayingMediumReceiver::class.java),
         WidgetCatalogItem("np_large", "Monotone Artwork Hero", "Large art, lyrics & controls", "4×4", NowPlayingLargeReceiver::class.java),

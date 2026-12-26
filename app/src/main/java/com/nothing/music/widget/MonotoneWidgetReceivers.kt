@@ -42,3 +42,7 @@ class ListeningTimeReceiver : GlanceAppWidgetReceiver() {
 class WrappedCountdownReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = WrappedCountdownWidget()
 }
+
+class NowPlayingVinylReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NowPlayingVinylWidget()
+}

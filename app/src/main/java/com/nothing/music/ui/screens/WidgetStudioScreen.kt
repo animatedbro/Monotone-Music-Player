@@ -284,7 +284,7 @@ fun WidgetStudioScreen(
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "All 10 Monotone widgets with rounded art & wavy progress.",
+                        text = "All ${WidgetStateStore.catalog.size} Monotone widgets with rounded art, vinyl & wavy progress.",
                         fontSize = 12.sp,
                         color = colors.textSecondary
                     )
@@ -477,6 +477,52 @@ private fun WidgetPreviewMockup(
     val accent = Color(0xFFFFB2A8)
     val softMint = Color(0xFFA8D8A0)
     when (itemId) {
+        "np_vinyl" -> {
+            // Record-style artwork player (Vinyl)
+            val vinylAccent = Color(0xFFFFC596)
+            Box(
+                modifier = Modifier.size(106.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(100.dp)) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val outerR = size.minDimension / 2f
+                    drawCircle(color = Color(0xFF1A1615), radius = outerR)
+                    drawCircle(color = Color(0xFF332D2B), radius = outerR - 1f, style = Stroke(width = 1.5f))
+                    val labelR = outerR * 0.54f
+                    var r = labelR + 4f
+                    var i = 0
+                    while (r < outerR - 3f) {
+                        drawCircle(
+                            color = if (i % 2 == 0) Color(0xFF282220) else Color(0xFF1F1A19),
+                            radius = r,
+                            style = Stroke(width = 1f)
+                        )
+                        r += 4f
+                        i++
+                    }
+                    drawCircle(color = vinylAccent, radius = labelR + 1.5f, style = Stroke(width = 2.5f))
+                    drawCircle(color = Color(0xFF3B2428), radius = labelR)
+                }
+                Icon(
+                    imageVector = Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.size(22.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(vinylAccent)
+                        .align(Alignment.BottomEnd),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Pause, contentDescription = null, tint = Color(0xFF181514), modifier = Modifier.size(16.dp))
+                }
+            }
+        }
         "np_small" -> {
             // Compact artwork player (Mini)
             Box(

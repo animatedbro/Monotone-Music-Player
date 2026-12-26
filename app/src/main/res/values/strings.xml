@@ -57,6 +57,8 @@
     <!-- Widgets -->
     <string name="widget_np_small_label">Now Playing (2x2)</string>
     <string name="widget_np_small_desc">Dot-matrix cover art and play/pause control.</string>
+    <string name="widget_np_vinyl_label">Monotone Vinyl (2x2)</string>
+    <string name="widget_np_vinyl_desc">Record-style circular artwork player with play/pause control.</string>
     <string name="widget_np_medium_label">Now Playing (4x2)</string>
     <string name="widget_np_medium_desc">Halftone cover, dot-matrix title, dotted progress, and controls.</string>
     <string name="widget_np_large_label">Now Playing (4x4)</string>
