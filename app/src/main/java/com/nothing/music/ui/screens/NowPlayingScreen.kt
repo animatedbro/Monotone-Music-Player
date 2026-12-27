@@ -191,9 +191,11 @@ fun NowPlayingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
-            .pointerInput(Unit) {
-                detectVerticalDragGestures { _, dragAmount ->
-                    if (dragAmount > 28f) onMinimize()
+            .pointerInput(settings.nowPlayingStyle) {
+                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL) {
+                    detectVerticalDragGestures { _, dragAmount ->
+                        if (dragAmount > 28f) onMinimize()
+                    }
                 }
             }
     ) {
