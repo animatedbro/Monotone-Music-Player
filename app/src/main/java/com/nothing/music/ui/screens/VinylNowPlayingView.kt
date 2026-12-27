@@ -158,57 +158,79 @@ fun VinylNowPlayingView(
     )
     val accentContent = if (accent.luminance() > 0.55f) Color(0xFF141212) else Color.White
 
-    // Staged open/close choreography
+    // Staged open/close choreography matching physical vinyl sleeve slip-off & tuck-back:
+    // sleeveSlide: 0f = centered above deck holding vinyl, 1f = slipped completely off to the side
     val deckEntry = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val vinylDrop = remember { Animatable(if (reducedMotion) 1f else 0f) }
-    val sleeveAlpha = remember { Animatable(0f) }
+    val sleeveAlpha = remember { Animatable(if (reducedMotion) 0f else 1f) }
+    val sleeveSlide = remember { Animatable(if (reducedMotion) 1f else 0f) }
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!reducedMotion) {
+            sleeveAlpha.snapTo(1f)
+            sleeveSlide.snapTo(0f)
+            vinylDrop.snapTo(0f)
+            // Phase 1: deck glides up with bare strobe platter underneath
             launch {
                 deckEntry.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
-                        dampingRatio = 0.80f,
+                        dampingRatio = 0.82f,
                         stiffness = Spring.StiffnessLow
                     )
                 )
             }
+            // Phase 2: vinyl slides down out from under sleeve & seats onto spindle
+            delay(130)
             launch {
-                sleeveAlpha.animateTo(1f, animationSpec = tween(220))
-                delay(140)
                 vinylDrop.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
                         dampingRatio = 0.82f,
-                        stiffness = 210f
+                        stiffness = 205f
                     )
                 )
-                delay(60)
-                sleeveAlpha.animateTo(0f, animationSpec = tween(260))
             }
+            // Phase 3: sleeve slips cleanly off to the side revealing the full vinyl turntable
+            delay(230)
+            launch {
+                sleeveSlide.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                )
+            }
+            delay(180)
+            sleeveAlpha.animateTo(0f, animationSpec = tween(240))
         } else {
             deckEntry.snapTo(1f)
             vinylDrop.snapTo(1f)
+            sleeveSlide.snapTo(1f)
             sleeveAlpha.snapTo(0f)
         }
     }
 
-    // Re-trigger vinyl drop when skipping tracks
+    // Re-trigger sleeve slide-in + vinyl drop when skipping to another track
     LaunchedEffect(song?.id) {
         if (song != null && !reducedMotion && vinylDrop.value >= 0.99f && !isClosing) {
-            vinylDrop.snapTo(0.18f)
-            sleeveAlpha.snapTo(1f)
+            sleeveSlide.snapTo(0.85f)
+            sleeveAlpha.snapTo(0.95f)
+            vinylDrop.snapTo(0.14f)
             launch {
+                sleeveSlide.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                delay(120)
+                sleeveSlide.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+            }
+            launch {
+                delay(100)
                 vinylDrop.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 220f)
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 215f)
                 )
             }
             launch {
-                delay(180)
-                sleeveAlpha.animateTo(0f, animationSpec = tween(260))
+                delay(420)
+                sleeveAlpha.animateTo(0f, tween(220))
             }
         }
     }
@@ -222,10 +244,18 @@ fun VinylNowPlayingView(
             return
         }
         scope.launch {
-            launch { sleeveAlpha.animateTo(1f, tween(170)) }
-            launch { vinylDrop.animateTo(0.05f, tween(300, easing = FastOutSlowInEasing)) }
-            delay(80)
-            deckEntry.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+            // Phase 1: sleeve glides back IN from the side while vinyl lifts UP off the platter
+            sleeveSlide.snapTo(1f)
+            launch { sleeveAlpha.animateTo(1f, tween(160)) }
+            launch { sleeveSlide.animateTo(0f, tween(260, easing = FastOutSlowInEasing)) }
+            launch {
+                delay(60)
+                vinylDrop.animateTo(0.0f, tween(320, easing = FastOutSlowInEasing))
+            }
+            // Phase 2: once vinyl tucks back inside the sleeve, slide deck & sleeve smoothly away
+            delay(280)
+            launch { sleeveAlpha.animateTo(0f, tween(200)) }
+            deckEntry.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
             onMinimize()
         }
     }
@@ -771,18 +801,22 @@ fun VinylNowPlayingView(
                         }
                     }
 
-                    // Layer 4: Album Sleeve drawn ABOVE the deck & IN FRONT OF the emerging vinyl
+                    // Layer 4: Album Sleeve slips off to the side on open & slides back in to catch vinyl on close
                     if (sleeveAlpha.value > 0.01f) {
-                        val sleeveSize = maxHeight * 0.56f
+                        val sleeveSize = maxHeight * 0.60f
                         val sleeveLeft = (maxWidth * 0.42f) - (sleeveSize / 2f)
                         Box(
                             modifier = Modifier
                                 .size(sleeveSize)
-                                .offset(x = sleeveLeft, y = -sleeveSize * 0.62f)
+                                .offset(x = sleeveLeft, y = -sleeveSize * 0.58f)
                                 .graphicsLayer {
+                                    val slide = sleeveSlide.value
                                     alpha = sleeveAlpha.value
-                                    translationY = -72f * (1f - sleeveAlpha.value)
-                                    rotationZ = 2.5f
+                                    translationX = -slide * (size.width * 2.1f)
+                                    translationY = -slide * 48f
+                                    rotationZ = 2.5f - (slide * 18f)
+                                    scaleX = 1f - (slide * 0.12f)
+                                    scaleY = 1f - (slide * 0.12f)
                                 }
                                 .shadow(22.dp, RoundedCornerShape(10.dp))
                                 .clip(RoundedCornerShape(10.dp))
