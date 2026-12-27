@@ -84,7 +84,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.SongEntity
-import com.nothing.music.playback.PlaybackState
+import com.nothing.music.playback.PlaybackUiState
 import com.nothing.music.playback.RepeatState
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.formatDuration
@@ -109,7 +109,7 @@ import kotlin.math.sin
 @Composable
 fun VinylNowPlayingView(
     song: SongEntity?,
-    playback: PlaybackState,
+    playback: PlaybackUiState,
     deezerArt: String?,
     fallbackTone: Color,
     grayscaleArtwork: Boolean,
