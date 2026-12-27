@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import com.nothing.music.ui.theme.NothingMotion
+import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.ui.theme.NothingRed
 import com.nothing.music.ui.theme.rememberReducedMotion
 import com.nothing.music.ui.theme.tactilePress
@@ -199,6 +200,12 @@ fun MainScreen(
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 } else {
                     when {
+                        targetState is MainDestination.NowPlaying && settings.nowPlayingStyle == NowPlayingStyle.VINYL -> {
+                            fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                        }
+                        initialState is MainDestination.NowPlaying && targetState is MainDestination.Tabs && settings.nowPlayingStyle == NowPlayingStyle.VINYL -> {
+                            fadeIn(tween(90)) togetherWith fadeOut(tween(90))
+                        }
                         targetState is MainDestination.NowPlaying -> {
                             (slideInVertically(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 3 } +
                                 fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith

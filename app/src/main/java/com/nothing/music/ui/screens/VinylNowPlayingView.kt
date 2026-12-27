@@ -171,37 +171,34 @@ fun VinylNowPlayingView(
             sleeveAlpha.snapTo(1f)
             sleeveSlide.snapTo(0f)
             vinylDrop.snapTo(0f)
-            // Phase 1: deck glides up with bare strobe platter underneath
+            // Phase 1: deck glides up with bare strobe platter visible underneath
             launch {
                 deckEntry.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.82f,
-                        stiffness = Spring.StiffnessLow
-                    )
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
                 )
             }
-            // Phase 2: vinyl slides down out from under sleeve & seats onto spindle
-            delay(130)
+            // Phase 2: vinyl visibly slides DOWN out from underneath the sleeve onto the spindle
+            delay(210)
             launch {
                 vinylDrop.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
-                        dampingRatio = 0.82f,
-                        stiffness = 205f
+                        dampingRatio = 0.84f,
+                        stiffness = 190f
                     )
                 )
             }
-            // Phase 3: sleeve slips cleanly off to the side revealing the full vinyl turntable
-            delay(230)
+            // Phase 3: sleeve slips cleanly OFF to the left side revealing the full turntable & vinyl
+            delay(330)
             launch {
                 sleeveSlide.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing)
                 )
             }
-            delay(180)
-            sleeveAlpha.animateTo(0f, animationSpec = tween(240))
+            delay(240)
+            sleeveAlpha.animateTo(0f, animationSpec = tween(220))
         } else {
             deckEntry.snapTo(1f)
             vinylDrop.snapTo(1f)
@@ -313,7 +310,7 @@ fun VinylNowPlayingView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0A0D))
+            .background(Color(0xFF0A0A0D).copy(alpha = 0.72f * deckEntry.value))
             .pointerInput(Unit) {
                 var totalDrag = 0f
                 detectVerticalDragGestures(
@@ -341,10 +338,11 @@ fun VinylNowPlayingView(
                     scaleY = 1.2f
                 }
         )
-        // Soft atmospheric scrim
+        // Soft atmospheric scrim (fades cleanly over Home on open/close)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = deckEntry.value }
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.Black.copy(alpha = 0.48f),

@@ -190,7 +190,7 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
+            .background(if (settings.nowPlayingStyle == NowPlayingStyle.VINYL) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
             .pointerInput(settings.nowPlayingStyle) {
                 if (settings.nowPlayingStyle != NowPlayingStyle.VINYL) {
                     detectVerticalDragGestures { _, dragAmount ->
