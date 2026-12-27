@@ -189,10 +189,12 @@ fun NowPlayingScreen(
             (song?.mimeType?.contains("flac", true) == true)
     }
 
+    val isLandscapeNowPlaying = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (settings.nowPlayingStyle == NowPlayingStyle.VINYL || settings.nowPlayingStyle == NowPlayingStyle.PIXEL) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
+            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
             .pointerInput(settings.nowPlayingStyle) {
                 if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL) {
                     detectVerticalDragGestures { _, dragAmount ->
@@ -205,7 +207,6 @@ fun NowPlayingScreen(
         val isAmbient = settings.nowPlayingStyle == NowPlayingStyle.AMBIENT
         val isVinyl = settings.nowPlayingStyle == NowPlayingStyle.VINYL
         val isPixel = settings.nowPlayingStyle == NowPlayingStyle.PIXEL
-        val isLandscapeNowPlaying = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         val currentSongId = song?.id ?: -1L
         val canvasVideoUri by remember(currentSongId) {
             vm.observeCanvasVideoUri(currentSongId)
@@ -226,7 +227,7 @@ fun NowPlayingScreen(
             }
         }
         val activeCanvasUri = if (settings.canvasEnabled) canvasVideoUri else null
-        if (isVinyl) {
+        if (isVinyl && !isLandscapeNowPlaying) {
             VinylNowPlayingView(
                 song = song,
                 playback = playback,
@@ -351,7 +352,7 @@ fun NowPlayingScreen(
                     }
                 }
             )
-        } else if ((isImmersive || isAmbient) && isLandscapeNowPlaying) {
+        } else if ((isVinyl || isImmersive || isAmbient) && isLandscapeNowPlaying) {
             val ambLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
             val ambQualityBadge = remember(isLossless) { if (isLossless) "SQ" else null }
             AmbientLandscapeNowPlayingView(
@@ -362,7 +363,7 @@ fun NowPlayingScreen(
                 bottomTone = bottomTone,
                 grayscaleArtwork = settings.grayscaleArtwork,
                 reducedMotion = reducedMotion,
-                canvasVideoUri = activeCanvasUri,
+                canvasVideoUri = if (isVinyl) null else activeCanvasUri,
                 lyrics = ambLyrics,
                 qualityBadge = ambQualityBadge,
                 onTap = tap,
