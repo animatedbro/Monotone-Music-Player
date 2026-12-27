@@ -160,7 +160,7 @@ fun SettingsScreen(
                     Text("NOW PLAYING STYLE", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     NothingSegmentedControl(
-                        items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT"),
+                        items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT", "VINYL"),
                         selectedIndex = settings.nowPlayingStyle.ordinal,
                         onSelect = { vm.setNowPlayingStyle(NowPlayingStyle.entries[it]) }
                     )

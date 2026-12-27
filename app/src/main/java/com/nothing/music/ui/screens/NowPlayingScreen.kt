@@ -199,6 +199,7 @@ fun NowPlayingScreen(
     ) {
         val isImmersive = settings.nowPlayingStyle == NowPlayingStyle.IMMERSIVE
         val isAmbient = settings.nowPlayingStyle == NowPlayingStyle.AMBIENT
+        val isVinyl = settings.nowPlayingStyle == NowPlayingStyle.VINYL
         val currentSongId = song?.id ?: -1L
         val canvasVideoUri by remember(currentSongId) {
             vm.observeCanvasVideoUri(currentSongId)
@@ -219,7 +220,67 @@ fun NowPlayingScreen(
             }
         }
         val activeCanvasUri = if (settings.canvasEnabled) canvasVideoUri else null
-        if (isAmbient) {
+        if (isVinyl) {
+            VinylNowPlayingView(
+                song = song,
+                playback = playback,
+                deezerArt = deezerArt,
+                fallbackTone = rawPrimary,
+                grayscaleArtwork = settings.grayscaleArtwork,
+                reducedMotion = reducedMotion,
+                onTap = tap,
+                onMinimize = onMinimize,
+                onOpenLyrics = onOpenLyrics,
+                onOpenArtist = onOpenArtist,
+                onOpenQueue = { showQueue = true },
+                onOpenMenu = { showMenu = true },
+                onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
+                onToggleNormalShuffle = { vm.toggleNormalShuffle() },
+                onToggleSmartShuffle = { vm.toggleSmartShuffle() },
+                onPrevious = { vm.previous() },
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onNext = { vm.next() },
+                onCycleRepeat = { vm.cycleRepeatMode() },
+                onSeekTo = { vm.seekTo(it) },
+                menuContent = {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (song != null) {
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showAddPlaylist = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showTagEditor = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showSmartInfo = true }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSleepDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("PLAYBACK SPEED", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSpeedDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showEq = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("STANDBY MODE", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; onOpenStandBy() }
+                        )
+                    }
+                }
+            )
+        } else if (isAmbient) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
