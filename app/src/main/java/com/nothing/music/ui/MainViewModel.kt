@@ -29,6 +29,7 @@ import com.nothing.music.data.prefs.PinAction
 import com.nothing.music.data.prefs.ThemeMode
 import com.nothing.music.data.prefs.AlbumScreenStyle
 import com.nothing.music.data.prefs.LyricsStyle
+import com.nothing.music.data.prefs.HomeScreenStyle
 import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.TransitionMode
@@ -505,6 +506,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLyricsStyle(style: LyricsStyle) = viewModelScope.launch {
         c.preferences.setLyricsStyle(style)
         showMessage("LYRICS STYLE: ${style.name}")
+    }
+    fun setHomeScreenStyle(style: HomeScreenStyle) = viewModelScope.launch {
+        c.preferences.setHomeScreenStyle(style)
+        showMessage("HOME SCREEN: ${style.name}")
     }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }

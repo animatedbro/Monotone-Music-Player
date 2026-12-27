@@ -86,6 +86,7 @@ import com.nothing.music.data.prefs.AlbumScreenStyle
 import com.nothing.music.data.prefs.AutoMixLength
 import com.nothing.music.data.prefs.HapticIntensity
 import com.nothing.music.data.prefs.HapticMode
+import com.nothing.music.data.prefs.HomeScreenStyle
 import com.nothing.music.data.prefs.LyricsStyle
 import com.nothing.music.data.prefs.NowPlayingStyle
 import com.nothing.music.data.prefs.PinAction
@@ -121,10 +122,10 @@ private enum class SettingsSection(
     ),
     STYLES(
         title = "Screen Styles",
-        subtitle = "Now playing, album & lyrics layouts",
+        subtitle = "Home, now playing, album & lyrics",
         icon = Icons.Rounded.Style,
         tint = Color(0xFFE57A9E),
-        keywords = "styles screen now playing default immersive ambient vinyl album lyrics layout"
+        keywords = "styles screen home screen default immersive now playing ambient vinyl album lyrics layout"
     ),
     AUDIO(
         title = "Player & Audio",
@@ -374,6 +375,14 @@ fun SettingsScreen(
 
                                 SettingsSection.STYLES -> {
                                     SettingsSectionCard {
+                                        SubSectionLabel("HOME SCREEN STYLE")
+                                        Spacer(Modifier.height(6.dp))
+                                        NothingSegmentedControl(
+                                            items = listOf("DEFAULT", "IMMERSIVE"),
+                                            selectedIndex = settings.homeScreenStyle.ordinal,
+                                            onSelect = { vm.setHomeScreenStyle(HomeScreenStyle.entries[it]) }
+                                        )
+                                        Spacer(Modifier.height(14.dp))
                                         SubSectionLabel("NOW PLAYING STYLE")
                                         Spacer(Modifier.height(6.dp))
                                         NothingSegmentedControl(

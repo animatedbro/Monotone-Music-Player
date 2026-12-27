@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.SongEntity
+import com.nothing.music.data.prefs.HomeScreenStyle
 import com.nothing.music.ui.MainViewModel
 import com.nothing.music.ui.components.DotGridBackground
 import com.nothing.music.ui.components.DotMatrixPatternCover
@@ -72,6 +73,20 @@ fun HomeScreen(
     val recentlyAdded by vm.recentlyAdded.collectAsStateWithLifecycle()
     val isScanning by vm.isScanning.collectAsStateWithLifecycle()
     var showBeta by remember { mutableStateOf(false) }
+
+    if (settings.homeScreenStyle == HomeScreenStyle.IMMERSIVE) {
+        ImmersiveHomeView(
+            vm = vm,
+            onOpenSettings = onOpenSettings,
+            onOpenStats = onOpenStats,
+            onOpenNowPlaying = onOpenNowPlaying,
+            onOpenBeta = { showBeta = true }
+        )
+        if (showBeta) {
+            BetaChangelogSheet(onDismiss = { showBeta = false })
+        }
+        return
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
         DotGridBackground()
