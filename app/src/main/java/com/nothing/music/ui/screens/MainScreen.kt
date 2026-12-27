@@ -206,6 +206,14 @@ fun MainScreen(
                         initialState is MainDestination.NowPlaying && targetState is MainDestination.Tabs && settings.nowPlayingStyle == NowPlayingStyle.VINYL -> {
                             fadeIn(tween(90)) togetherWith fadeOut(tween(90))
                         }
+                        targetState is MainDestination.NowPlaying && settings.nowPlayingStyle == NowPlayingStyle.PIXEL -> {
+                            (slideInVertically(tween(340)) { it } + fadeIn(tween(220))) togetherWith
+                                fadeOut(tween(180))
+                        }
+                        initialState is MainDestination.NowPlaying && targetState is MainDestination.Tabs && settings.nowPlayingStyle == NowPlayingStyle.PIXEL -> {
+                            fadeIn(tween(200)) togetherWith
+                                (slideOutVertically(tween(290)) { it } + fadeOut(tween(210)))
+                        }
                         targetState is MainDestination.NowPlaying -> {
                             (slideInVertically(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 3 } +
                                 fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith

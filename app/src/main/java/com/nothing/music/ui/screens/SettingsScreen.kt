@@ -125,7 +125,7 @@ private enum class SettingsSection(
         subtitle = "Home, now playing, album & lyrics",
         icon = Icons.Rounded.Style,
         tint = Color(0xFFE57A9E),
-        keywords = "styles screen home screen default immersive now playing ambient vinyl album lyrics layout"
+        keywords = "styles screen home screen default immersive now playing ambient vinyl pixel album lyrics layout"
     ),
     AUDIO(
         title = "Player & Audio",
@@ -386,7 +386,7 @@ fun SettingsScreen(
                                         SubSectionLabel("NOW PLAYING STYLE")
                                         Spacer(Modifier.height(6.dp))
                                         NothingSegmentedControl(
-                                            items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT", "VINYL"),
+                                            items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT", "VINYL", "PIXEL"),
                                             selectedIndex = settings.nowPlayingStyle.ordinal,
                                             onSelect = { vm.setNowPlayingStyle(NowPlayingStyle.entries[it]) }
                                         )
