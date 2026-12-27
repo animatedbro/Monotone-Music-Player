@@ -229,8 +229,7 @@ fun LibraryScreen(
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) },
-                    onChangeCover = { albumId -> vm.setGenreCoverAlbumId(activeGenre.name, albumId) }
+                    onEditTags = { tagEditSongs = listOf(it) }
                 )
             }
 
@@ -578,7 +577,8 @@ fun LibraryScreen(
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) }
+                    onEditTags = { tagEditSongs = listOf(it) },
+                    onChangeCover = { albumId -> vm.setGenreCoverAlbumId(activeGenre.name, albumId) }
                 )
             }
         }
