@@ -229,7 +229,8 @@ fun LibraryScreen(
                     onAddToQueue = { vm.addToQueue(it) },
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) }
+                    onEditTags = { tagEditSongs = listOf(it) },
+                    onChangeCover = { albumId -> vm.setGenreCoverAlbumId(activeGenre.name, albumId) }
                 )
             }
 
@@ -516,7 +517,7 @@ fun LibraryScreen(
                         }
 
                         "GENRES" -> {
-                            val genres = remember(allSongs) { buildGenreItems(allSongs) }
+                            val genres = remember(allSongs, settings.genreCoverAlbumIds) { buildGenreItems(allSongs, settings.genreCoverAlbumIds) }
                             GenreCardGrid(
                                 genres = genres,
                                 onGenreClick = { item ->
@@ -560,7 +561,10 @@ fun LibraryScreen(
             ) + fadeOut(tween(180))
         ) {
             MonotonePredictiveBackHandler(enabled = openGenreDetail != null) { openGenreDetail = null }
-            val activeGenre = openGenreDetail ?: lastGenreDetail
+            val rawActiveGenre = openGenreDetail ?: lastGenreDetail
+            val activeGenre = remember(rawActiveGenre, settings.genreCoverAlbumIds) {
+                rawActiveGenre?.let { buildGenreCardItem(it.name, it.songs, settings.genreCoverAlbumIds, preserveOrder = true) }
+            }
             if (activeGenre != null) {
                 GenreDetailScreen(
                     item = activeGenre,

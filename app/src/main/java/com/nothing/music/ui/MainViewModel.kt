@@ -493,6 +493,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // Settings
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
+    fun setGenreCoverAlbumId(genreName: String, albumId: Long?) = viewModelScope.launch { c.preferences.setGenreCoverAlbumId(genreName, albumId) }
     fun setNowPlayingStyle(style: NowPlayingStyle) = viewModelScope.launch {
         c.preferences.setNowPlayingStyle(style)
         showMessage("NOW PLAYING: ${style.name}")

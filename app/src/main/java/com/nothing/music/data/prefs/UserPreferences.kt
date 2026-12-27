@@ -68,7 +68,8 @@ data class AppSettings(
     val normalShuffleEnabled: Boolean = false,
     val repeatMode: Int = 0,
     val eqEnabled: Boolean = false,
-    val eqBands: List<Int> = listOf(0, 0, 0, 0, 0)
+    val eqBands: List<Int> = listOf(0, 0, 0, 0, 0),
+    val genreCoverAlbumIds: Map<String, Long> = emptyMap()
 )
 
 data class PlaybackResumeState(
@@ -98,6 +99,7 @@ class UserPreferences(private val context: Context) {
         val AUTOMIX_LENGTH = stringPreferencesKey("automix_length")
         val CROSSFADE_MS = intPreferencesKey("crossfade_ms")
         val AUTOMIX_FX = booleanPreferencesKey("automix_fx")
+        val GENRE_COVERS_JSON = stringPreferencesKey("genre_covers_json")
         val GAPLESS = booleanPreferencesKey("gapless")
         val AUTO_PLAY = booleanPreferencesKey("auto_play")
         val SPATIAL_AUDIO = booleanPreferencesKey("spatial_audio")
@@ -180,7 +182,8 @@ class UserPreferences(private val context: Context) {
             normalShuffleEnabled = prefs[Keys.NORMAL_SHUFFLE] ?: false,
             repeatMode = prefs[Keys.REPEAT_MODE] ?: 0,
             eqEnabled = prefs[Keys.EQ_ENABLED] ?: false,
-            eqBands = eqBands
+            eqBands = eqBands,
+            genreCoverAlbumIds = parseGenreCovers(prefs[Keys.GENRE_COVERS_JSON])
         )
     }
 
@@ -248,4 +251,35 @@ class UserPreferences(private val context: Context) {
     suspend fun removeScanFolder(u: String) { context.dataStore.edit { it[Keys.SCAN_FOLDERS] = (it[Keys.SCAN_FOLDERS] ?: emptySet()) - u } }
     suspend fun addExcludedFolder(p: String) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = (it[Keys.EXCLUDED_FOLDERS] ?: emptySet()) + p } }
     suspend fun removeExcludedFolder(p: String) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = (it[Keys.EXCLUDED_FOLDERS] ?: emptySet()) - p } }
+
+    private fun parseGenreCovers(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = org.json.JSONObject(raw)
+            val map = mutableMapOf<String, Long>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optLong(k, 0L)
+                if (v > 0L) map[k.lowercase()] = v
+            }
+            map
+        }.getOrDefault(emptyMap())
+    }
+
+    suspend fun setGenreCoverAlbumId(genreName: String, albumId: Long?) {
+        val key = genreName.trim().lowercase()
+        if (key.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val current = parseGenreCovers(prefs[Keys.GENRE_COVERS_JSON]).toMutableMap()
+            if (albumId == null || albumId <= 0L) {
+                current.remove(key)
+            } else {
+                current[key] = albumId
+            }
+            val obj = org.json.JSONObject()
+            current.forEach { (k, v) -> obj.put(k, v) }
+            prefs[Keys.GENRE_COVERS_JSON] = obj.toString()
+        }
+    }
 }

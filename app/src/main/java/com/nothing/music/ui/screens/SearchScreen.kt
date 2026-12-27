@@ -85,11 +85,12 @@ fun SearchScreen(vm: MainViewModel) {
 
     var filter by remember { mutableStateOf("ALL") }
     var groupDetail by remember { mutableStateOf<GroupDetail?>(null) }
+    var openGenreItem by remember { mutableStateOf<GenreCardItem?>(null) }
     var openArtistName by remember { mutableStateOf<String?>(null) }
     var playlistTarget by remember { mutableStateOf<SongEntity?>(null) }
     var tagTarget by remember { mutableStateOf<SongEntity?>(null) }
 
-    val categoryTiles = remember(allSongs, favorites, mostPlayed, recentlyAdded) {
+    val categoryTiles = remember(allSongs, favorites, mostPlayed, recentlyAdded, settings.genreCoverAlbumIds) {
         val list = mutableListOf<CategoryTile>()
         if (favorites.isNotEmpty()) {
             list.add(CategoryTile("FAVORITES", "${favorites.size} TRACKS", favorites.first().albumId, favorites))
@@ -112,7 +113,11 @@ fun SearchScreen(vm: MainViewModel) {
             .forEach { (genre, gSongs) ->
                 list.add(CategoryTile(genre.uppercase(), "${gSongs.size} TRACKS", gSongs.firstOrNull { it.albumId > 0L }?.albumId ?: 0L, gSongs))
             }
-        list
+        list.map { tile ->
+            val ov = settings.genreCoverAlbumIds[tile.title.trim().lowercase()]
+            val validOv = ov?.takeIf { id -> id > 0L && tile.songs.any { it.albumId == id } }
+            if (validOv != null) tile.copy(albumId = validOv) else tile
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
@@ -164,6 +169,28 @@ fun SearchScreen(vm: MainViewModel) {
                     onAddToPlaylist = { playlistTarget = it },
                     onEditTags = { tagTarget = it },
                     onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
+                )
+            }
+
+            openGenreItem != null -> {
+                val rawGenre = openGenreItem!!
+                val activeGenre = remember(rawGenre, settings.genreCoverAlbumIds) {
+                    buildGenreCardItem(rawGenre.name, rawGenre.songs, settings.genreCoverAlbumIds, preserveOrder = true)
+                }
+                GenreDetailScreen(
+                    item = activeGenre,
+                    currentSongId = currentSongId ?: -1L,
+                    isPlaying = isPlaying,
+                    onBack = { openGenreItem = null },
+                    onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
+                    onShuffle = { vm.playSongs(activeGenre.songs, 0, shuffle = true) },
+                    onSongClick = { idx -> vm.playSongs(activeGenre.songs, idx) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it },
+                    onChangeCover = { albumId -> vm.setGenreCoverAlbumId(activeGenre.name, albumId) }
                 )
             }
 
@@ -324,7 +351,11 @@ fun SearchScreen(vm: MainViewModel) {
                                         pair.forEach { tile ->
                                             NothingOutlinedCard(
                                                 modifier = Modifier.weight(1f).springBounceClickable {
-                                                    groupDetail = GroupDetail(tile.title, tile.subtitle, tile.songs)
+                                                    openGenreItem = buildGenreCardItem(
+                                                        name = tile.title,
+                                                        songs = tile.songs,
+                                                        coverOverrides = settings.genreCoverAlbumIds
+                                                    )
                                                 },
                                                 cornerRadius = 16.dp
                                             ) {

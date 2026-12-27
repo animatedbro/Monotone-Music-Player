@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -78,30 +80,44 @@ data class GenreCardItem(
     val topArtistsSubtitle: String
 )
 
-fun buildGenreItems(allSongs: List<SongEntity>): List<GenreCardItem> {
+fun buildGenreCardItem(
+    name: String,
+    songs: List<SongEntity>,
+    coverOverrides: Map<String, Long> = emptyMap(),
+    preserveOrder: Boolean = false
+): GenreCardItem {
+    val ranked = if (preserveOrder) songs else songs.sortedWith(
+        compareByDescending<SongEntity> { it.playCount }
+            .thenBy { it.title.lowercase() }
+    )
+    val overrideId = coverOverrides[name.trim().lowercase()]
+    val validOverride = overrideId?.takeIf { id -> id > 0L && ranked.any { it.albumId == id } }
+    val heroAlbumId = validOverride ?: ranked.firstOrNull { it.albumId > 0L }?.albumId ?: 0L
+    val topArtists = ranked
+        .map { it.artist.trim() }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase() }
+        .take(3)
+        .joinToString(", ")
+        .ifBlank { "${ranked.size} tracks" }
+    return GenreCardItem(
+        name = name,
+        songs = ranked,
+        heroAlbumId = heroAlbumId,
+        topArtistsSubtitle = topArtists
+    )
+}
+
+fun buildGenreItems(
+    allSongs: List<SongEntity>,
+    coverOverrides: Map<String, Long> = emptyMap()
+): List<GenreCardItem> {
     return allSongs
         .groupBy { it.genre.ifBlank { "Unknown" } }
         .entries
         .sortedByDescending { it.value.size }
         .map { (genre, list) ->
-            val ranked = list.sortedWith(
-                compareByDescending<SongEntity> { it.playCount }
-                    .thenBy { it.title.lowercase() }
-            )
-            val heroAlbumId = ranked.firstOrNull { it.albumId > 0L }?.albumId ?: 0L
-            val topArtists = ranked
-                .map { it.artist.trim() }
-                .filter { it.isNotBlank() }
-                .distinctBy { it.lowercase() }
-                .take(3)
-                .joinToString(", ")
-                .ifBlank { "${list.size} tracks" }
-            GenreCardItem(
-                name = genre,
-                songs = ranked,
-                heroAlbumId = heroAlbumId,
-                topArtistsSubtitle = topArtists
-            )
+            buildGenreCardItem(genre, list, coverOverrides)
         }
 }
 
@@ -210,7 +226,8 @@ fun GenreDetailScreen(
     onAddToQueue: (SongEntity) -> Unit,
     onToggleFavorite: (SongEntity) -> Unit,
     onAddToPlaylist: (SongEntity) -> Unit,
-    onEditTags: (SongEntity) -> Unit
+    onEditTags: (SongEntity) -> Unit,
+    onChangeCover: ((Long?) -> Unit)? = null
 ) {
     val listState = rememberLazyListState()
     val density = LocalDensity.current
@@ -232,6 +249,8 @@ fun GenreDetailScreen(
         derivedStateOf { (scrollPx / collapseThresholdPx).coerceIn(0f, 1f) }
     }
 
+    var showHeaderMenu by remember { mutableStateOf(false) }
+    var showCoverPicker by remember { mutableStateOf(false) }
     val entryAnim = remember { Animatable(0f) }
     LaunchedEffect(item.name) {
         entryAnim.snapTo(0f)
@@ -596,7 +615,127 @@ fun GenreDetailScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                if (onChangeCover != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.36f * (1f - collapseFraction * 0.4f)))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f * (1f - collapseFraction * 0.5f)), CircleShape)
+                            .clickable { showHeaderMenu = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Genre options",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        DropdownMenu(
+                            expanded = showHeaderMenu,
+                            onDismissRequest = { showHeaderMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("CHANGE COVER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showHeaderMenu = false; showCoverPicker = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("RESET DEFAULT COVER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showHeaderMenu = false; onChangeCover(null) }
+                            )
+                        }
+                    }
+                }
             }
+        }
+
+        if (showCoverPicker && onChangeCover != null) {
+            val coverChoices = remember(item.songs) {
+                item.songs.filter { it.albumId > 0L }.distinctBy { it.albumId }
+            }
+            AlertDialog(
+                onDismissRequest = { showCoverPicker = false },
+                containerColor = Color(0xFF141418),
+                title = {
+                    Text(
+                        "CHOOSE COVER",
+                        fontFamily = SpaceMonoFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = Color.White
+                    )
+                },
+                text = {
+                    if (coverChoices.isEmpty()) {
+                        Text(
+                            "NO ALBUM ARTWORK AVAILABLE FOR THIS GENRE.",
+                            fontFamily = SpaceMonoFont,
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.7f)
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(3),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().height(320.dp)
+                        ) {
+                            items(coverChoices, key = { "cover_pick_${it.albumId}" }) { song ->
+                                val isSelected = song.albumId == item.heroAlbumId
+                                Column(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            onChangeCover(song.albumId)
+                                            showCoverPicker = false
+                                        }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(
+                                                width = if (isSelected) 2.5.dp else 1.dp,
+                                                color = if (isSelected) rankAccent else Color.White.copy(alpha = 0.14f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                    ) {
+                                        MonochromeArtwork(
+                                            albumId = song.albumId,
+                                            grayscale = false,
+                                            cornerRadius = 10.dp,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = song.title,
+                                        fontSize = 9.sp,
+                                        color = if (isSelected) rankAccent else Color.White.copy(alpha = 0.72f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onChangeCover(null); showCoverPicker = false }) {
+                        Text("RESET", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White.copy(alpha = 0.75f))
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCoverPicker = false }) {
+                        Text("CLOSE", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White)
+                    }
+                }
+            )
         }
     }
 }
