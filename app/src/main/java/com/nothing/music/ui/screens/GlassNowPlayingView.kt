@@ -96,6 +96,7 @@ import coil.compose.AsyncImage
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.playback.PlaybackUiState
 import com.nothing.music.playback.RepeatState
+import com.nothing.music.ui.components.CanvasVideoBackground
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.formatDuration
 import kotlin.math.roundToInt
@@ -117,6 +118,7 @@ fun GlassNowPlayingView(
     grayscaleArtwork: Boolean,
     reducedMotion: Boolean,
     isLossless: Boolean,
+    canvasVideoUri: String? = null,
     onTap: () -> Unit,
     onMinimize: () -> Unit,
     onOpenLyrics: () -> Unit,
@@ -226,7 +228,8 @@ fun GlassNowPlayingView(
                 )
             }
     ) {
-        // Full-bleed blurred album artwork backdrop
+        val hasCanvasVideo = !canvasVideoUri.isNullOrBlank()
+        // Full-bleed blurred album artwork backdrop (fallback behind Canvas video too)
         val modelUri = deezerArt ?: song?.albumId?.takeIf { it > 0L }?.let { "content://media/external/audio/albumart/$it" }
         if (modelUri != null) {
             AsyncImage(
@@ -239,17 +242,34 @@ fun GlassNowPlayingView(
                     .alpha(0.58f)
             )
         }
+        if (hasCanvasVideo) {
+            CanvasVideoBackground(
+                videoUri = canvasVideoUri!!,
+                isPlaying = playback.isPlaying,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         // Soft vertical tonal readability veil
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.18f),
-                        0.45f to Color.Black.copy(alpha = 0.28f),
-                        0.82f to Color.Black.copy(alpha = 0.52f),
-                        1f to Color.Black.copy(alpha = 0.66f)
-                    )
+                    if (hasCanvasVideo) {
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.30f),
+                            0.20f to Color.Transparent,
+                            0.50f to Color.Transparent,
+                            0.78f to Color.Black.copy(alpha = 0.48f),
+                            1f to Color.Black.copy(alpha = 0.72f)
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.18f),
+                            0.45f to Color.Black.copy(alpha = 0.28f),
+                            0.82f to Color.Black.copy(alpha = 0.52f),
+                            1f to Color.Black.copy(alpha = 0.66f)
+                        )
+                    }
                 )
         )
 
@@ -283,34 +303,38 @@ fun GlassNowPlayingView(
                 }
             }
 
-            Spacer(Modifier.weight(0.55f))
+            if (hasCanvasVideo) {
+                Spacer(Modifier.weight(1.85f))
+            } else {
+                Spacer(Modifier.weight(0.55f))
 
-            // Centered Floating Rounded Artwork (Apple Music breathing scale)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.84f)
-                    .aspectRatio(1f)
-                    .scale(artScale)
-                    .shadow(
-                        elevation = if (playback.isPlaying) 28.dp else 10.dp,
-                        shape = RoundedCornerShape(20.dp),
-                        ambientColor = Color.Black.copy(alpha = 0.55f),
-                        spotColor = Color.Black.copy(alpha = 0.6f)
+                // Centered Floating Rounded Artwork (Apple Music breathing scale)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.84f)
+                        .aspectRatio(1f)
+                        .scale(artScale)
+                        .shadow(
+                            elevation = if (playback.isPlaying) 28.dp else 10.dp,
+                            shape = RoundedCornerShape(20.dp),
+                            ambientColor = Color.Black.copy(alpha = 0.55f),
+                            spotColor = Color.Black.copy(alpha = 0.6f)
+                        )
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                ) {
+                    MonochromeArtwork(
+                        albumId = song?.albumId ?: 0L,
+                        customUri = deezerArt,
+                        grayscale = grayscaleArtwork,
+                        seed = (song?.id ?: 0L).toInt(),
+                        cornerRadius = 20.dp,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-            ) {
-                MonochromeArtwork(
-                    albumId = song?.albumId ?: 0L,
-                    customUri = deezerArt,
-                    grayscale = grayscaleArtwork,
-                    seed = (song?.id ?: 0L).toInt(),
-                    cornerRadius = 20.dp,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+                }
 
-            Spacer(Modifier.weight(0.65f))
+                Spacer(Modifier.weight(0.65f))
+            }
 
             // Metadata Row (Left) + Frosted Glass Star & More Pills (Right)
             Row(

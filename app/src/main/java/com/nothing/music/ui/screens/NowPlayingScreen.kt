@@ -298,6 +298,7 @@ fun NowPlayingScreen(
                 grayscaleArtwork = settings.grayscaleArtwork,
                 reducedMotion = reducedMotion,
                 isLossless = isLossless,
+                canvasVideoUri = activeCanvasUri,
                 onTap = tap,
                 onMinimize = onMinimize,
                 onOpenLyrics = onOpenLyrics,
@@ -330,6 +331,25 @@ fun NowPlayingScreen(
                                 text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
                                 onClick = { showMenu = false; showSmartInfo = true }
                             )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                }
+                            )
+                            if (!canvasVideoUri.isNullOrBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                    onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                )
+                            }
                         }
                         DropdownMenuItem(
                             text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
@@ -459,6 +479,27 @@ fun NowPlayingScreen(
                                 text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
                                 onClick = { showMenu = false; showSmartInfo = true }
                             )
+                            if (!isVinyl) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                            fontFamily = SpaceMonoFont,
+                                            fontSize = 11.sp
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                    }
+                                )
+                                if (!canvasVideoUri.isNullOrBlank()) {
+                                    DropdownMenuItem(
+                                        text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                        onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                    )
+                                }
+                            }
                         }
                         DropdownMenuItem(
                             text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
