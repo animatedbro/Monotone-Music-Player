@@ -194,9 +194,9 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
+            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL || (settings.nowPlayingStyle == NowPlayingStyle.GLASS && !isLandscapeNowPlaying)) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
             .pointerInput(settings.nowPlayingStyle) {
-                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL) {
+                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL && settings.nowPlayingStyle != NowPlayingStyle.GLASS) {
                     detectVerticalDragGestures { _, dragAmount ->
                         if (dragAmount > 28f) onMinimize()
                     }
@@ -207,6 +207,7 @@ fun NowPlayingScreen(
         val isAmbient = settings.nowPlayingStyle == NowPlayingStyle.AMBIENT
         val isVinyl = settings.nowPlayingStyle == NowPlayingStyle.VINYL
         val isPixel = settings.nowPlayingStyle == NowPlayingStyle.PIXEL
+        val isGlass = settings.nowPlayingStyle == NowPlayingStyle.GLASS
         val currentSongId = song?.id ?: -1L
         val canvasVideoUri by remember(currentSongId) {
             vm.observeCanvasVideoUri(currentSongId)
@@ -239,6 +240,68 @@ fun NowPlayingScreen(
                 onMinimize = onMinimize,
                 onOpenLyrics = onOpenLyrics,
                 onOpenArtist = onOpenArtist,
+                onOpenQueue = { showQueue = true },
+                onOpenMenu = { showMenu = true },
+                onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
+                onToggleNormalShuffle = { vm.toggleNormalShuffle() },
+                onToggleSmartShuffle = { vm.toggleSmartShuffle() },
+                onPrevious = { vm.previous() },
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onNext = { vm.next() },
+                onCycleRepeat = { vm.cycleRepeatMode() },
+                onSeekTo = { vm.seekTo(it) },
+                menuContent = {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (song != null) {
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showAddPlaylist = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showTagEditor = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showSmartInfo = true }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSleepDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("PLAYBACK SPEED", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSpeedDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showEq = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("STANDBY MODE", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; onOpenStandBy() }
+                        )
+                    }
+                }
+            )
+        } else if (isGlass && !isLandscapeNowPlaying) {
+            GlassNowPlayingView(
+                song = song,
+                playback = playback,
+                deezerArt = deezerArt,
+                topTone = topTone,
+                bottomTone = bottomTone,
+                grayscaleArtwork = settings.grayscaleArtwork,
+                reducedMotion = reducedMotion,
+                isLossless = isLossless,
+                onTap = tap,
+                onMinimize = onMinimize,
+                onOpenLyrics = onOpenLyrics,
+                onOpenArtist = { song?.artist?.let(onOpenArtist) },
                 onOpenQueue = { showQueue = true },
                 onOpenMenu = { showMenu = true },
                 onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
@@ -352,7 +415,7 @@ fun NowPlayingScreen(
                     }
                 }
             )
-        } else if ((isVinyl || isImmersive || isAmbient) && isLandscapeNowPlaying) {
+        } else if ((isVinyl || isImmersive || isAmbient || isGlass) && isLandscapeNowPlaying) {
             val ambLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
             val ambQualityBadge = remember(isLossless) { if (isLossless) "SQ" else null }
             AmbientLandscapeNowPlayingView(

@@ -37,7 +37,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -53,6 +57,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -125,7 +132,7 @@ private enum class SettingsSection(
         subtitle = "Home, now playing, album & lyrics",
         icon = Icons.Rounded.Style,
         tint = Color(0xFFE57A9E),
-        keywords = "styles screen home screen default immersive now playing ambient vinyl pixel album lyrics layout"
+        keywords = "styles screen home screen default immersive now playing ambient vinyl pixel glass liquid apple album lyrics layout"
     ),
     AUDIO(
         title = "Player & Audio",
@@ -185,6 +192,7 @@ private enum class SettingsSection(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     vm: MainViewModel,
@@ -206,6 +214,7 @@ fun SettingsScreen(
     var showBeta by remember { mutableStateOf(false) }
     var showBackupRestore by remember { mutableStateOf(false) }
     var showWidgetStudio by remember { mutableStateOf(false) }
+    var activeStylePicker by remember { mutableStateOf<String?>(null) }
 
     val canvasFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -374,37 +383,34 @@ fun SettingsScreen(
                                 }
 
                                 SettingsSection.STYLES -> {
-                                    SettingsSectionCard {
-                                        SubSectionLabel("HOME SCREEN STYLE")
-                                        Spacer(Modifier.height(6.dp))
-                                        NothingSegmentedControl(
-                                            items = listOf("DEFAULT", "IMMERSIVE"),
-                                            selectedIndex = settings.homeScreenStyle.ordinal,
-                                            onSelect = { vm.setHomeScreenStyle(HomeScreenStyle.entries[it]) }
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        StyleCategoryCard(
+                                            icon = Icons.Rounded.Home,
+                                            title = "Home Screen Style",
+                                            subtitle = "Switch between Monotone's dot-matrix home and the full-bleed Immersive feed.",
+                                            selectedLabel = settings.homeScreenStyle.name.lowercase().replaceFirstChar { it.uppercase() },
+                                            onClick = { activeStylePicker = "HOME" }
                                         )
-                                        Spacer(Modifier.height(14.dp))
-                                        SubSectionLabel("NOW PLAYING STYLE")
-                                        Spacer(Modifier.height(6.dp))
-                                        NothingSegmentedControl(
-                                            items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT", "VINYL", "PIXEL"),
-                                            selectedIndex = settings.nowPlayingStyle.ordinal,
-                                            onSelect = { vm.setNowPlayingStyle(NowPlayingStyle.entries[it]) }
+                                        StyleCategoryCard(
+                                            icon = Icons.Rounded.PlayCircle,
+                                            title = "Now Playing Style",
+                                            subtitle = "Choose the player layout, backdrop, and controls shown during playback.",
+                                            selectedLabel = settings.nowPlayingStyle.name.lowercase().replaceFirstChar { it.uppercase() },
+                                            onClick = { activeStylePicker = "NOW_PLAYING" }
                                         )
-                                        Spacer(Modifier.height(14.dp))
-                                        SubSectionLabel("ALBUM SCREEN STYLE")
-                                        Spacer(Modifier.height(6.dp))
-                                        NothingSegmentedControl(
-                                            items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT"),
-                                            selectedIndex = settings.albumScreenStyle.ordinal,
-                                            onSelect = { vm.setAlbumScreenStyle(AlbumScreenStyle.entries[it]) }
+                                        StyleCategoryCard(
+                                            icon = Icons.Rounded.Album,
+                                            title = "Album Screen Style",
+                                            subtitle = "Pick how album detail headers and artwork are presented.",
+                                            selectedLabel = settings.albumScreenStyle.name.lowercase().replaceFirstChar { it.uppercase() },
+                                            onClick = { activeStylePicker = "ALBUM" }
                                         )
-                                        Spacer(Modifier.height(14.dp))
-                                        SubSectionLabel("LYRICS SCREEN STYLE")
-                                        Spacer(Modifier.height(6.dp))
-                                        NothingSegmentedControl(
-                                            items = listOf("DEFAULT", "AMBIENT"),
-                                            selectedIndex = settings.lyricsStyle.ordinal,
-                                            onSelect = { vm.setLyricsStyle(LyricsStyle.entries[it]) }
+                                        StyleCategoryCard(
+                                            icon = Icons.Rounded.Lyrics,
+                                            title = "Lyrics Screen Style",
+                                            subtitle = "Choose between classic dot-matrix lyrics and the ambient backdrop.",
+                                            selectedLabel = settings.lyricsStyle.name.lowercase().replaceFirstChar { it.uppercase() },
+                                            onClick = { activeStylePicker = "LYRICS" }
                                         )
                                     }
                                 }
@@ -843,6 +849,121 @@ fun SettingsScreen(
                                 }
                             }
                             Spacer(Modifier.height(88.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (activeStylePicker != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val (sheetTitle, options, selectedIdx, onPick) = when (activeStylePicker) {
+            "HOME" -> Quad(
+                "Home Screen Style",
+                listOf(
+                    "Default" to "Classic Monotone dot-matrix home",
+                    "Immersive" to "Full-bleed hero, Orbit grid & carousels"
+                ),
+                settings.homeScreenStyle.ordinal,
+                { idx: Int -> vm.setHomeScreenStyle(HomeScreenStyle.entries[idx]) }
+            )
+            "NOW_PLAYING" -> Quad(
+                "Now Playing Style",
+                listOf(
+                    "Default" to "Classic monochrome card player",
+                    "Immersive" to "Full-bleed art & optional Canvas video",
+                    "Ambient" to "Blurred color backdrop & clean controls",
+                    "Vinyl" to "Spinning record, tonearm & sleeve animation",
+                    "Pixel" to "Warm pastel tonal pills & wavy seekbar",
+                    "Glass" to "Frosted liquid glass & live volume slider"
+                ),
+                settings.nowPlayingStyle.ordinal,
+                { idx: Int -> vm.setNowPlayingStyle(NowPlayingStyle.entries[idx]) }
+            )
+            "ALBUM" -> Quad(
+                "Album Screen Style",
+                listOf(
+                    "Default" to "Classic album header & track list",
+                    "Immersive" to "Edge-to-edge album artwork header",
+                    "Ambient" to "Soft color-tinted ambient backdrop"
+                ),
+                settings.albumScreenStyle.ordinal,
+                { idx: Int -> vm.setAlbumScreenStyle(AlbumScreenStyle.entries[idx]) }
+            )
+            else -> Quad(
+                "Lyrics Screen Style",
+                listOf(
+                    "Default" to "Minimal monochrome synced lyrics",
+                    "Ambient" to "Full-bleed blurred artwork behind lyrics"
+                ),
+                settings.lyricsStyle.ordinal,
+                { idx: Int -> vm.setLyricsStyle(LyricsStyle.entries[idx]) }
+            )
+        }
+        ModalBottomSheet(
+            onDismissRequest = { activeStylePicker = null },
+            sheetState = sheetState,
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = sheetTitle,
+                    fontFamily = DotMatrixFont,
+                    fontSize = 20.sp,
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+                )
+                options.forEachIndexed { idx, (label, desc) ->
+                    val isSelected = idx == selectedIdx
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (isSelected) colors.invertedBg else colors.background.copy(alpha = 0.6f))
+                            .border(
+                                1.dp,
+                                if (isSelected) colors.invertedBg else colors.border.copy(alpha = 0.55f),
+                                RoundedCornerShape(18.dp)
+                            )
+                            .clickable {
+                                onPick(idx)
+                                activeStylePicker = null
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) colors.invertedText else colors.textPrimary
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = desc,
+                                fontFamily = SpaceMonoFont,
+                                fontSize = 10.sp,
+                                color = if (isSelected) colors.invertedText.copy(alpha = 0.78f) else colors.textSecondary
+                            )
+                        }
+                        if (isSelected) {
+                            Spacer(Modifier.width(10.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selected",
+                                tint = colors.invertedText,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -1364,5 +1485,69 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             modifier = Modifier.weight(1f)
         )
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
+private fun StyleCategoryCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    selectedLabel: String,
+    onClick: () -> Unit
+) {
+    val colors = LocalNothingColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.textPrimary.copy(alpha = 0.85f),
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontFamily = SpaceMonoFont,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                fontFamily = SpaceMonoFont,
+                fontSize = 10.sp,
+                color = colors.textSecondary,
+                lineHeight = 14.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.invertedBg.copy(alpha = if (colors.isDark) 0.16f else 0.10f))
+                    .border(0.8.dp, colors.border.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = selectedLabel,
+                    fontFamily = SpaceMonoFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
+                )
+            }
+        }
     }
 }
