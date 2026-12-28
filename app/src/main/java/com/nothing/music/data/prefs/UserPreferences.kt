@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
-enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT, VINYL, PIXEL }
+enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT, VINYL, PIXEL, ATLUS }
 enum class AlbumScreenStyle { DEFAULT, IMMERSIVE, AMBIENT }
 enum class LyricsStyle { DEFAULT, AMBIENT }
 enum class HomeScreenStyle { DEFAULT, IMMERSIVE }
@@ -34,6 +34,7 @@ data class AppSettings(
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.DEFAULT,
     val albumScreenStyle: AlbumScreenStyle = AlbumScreenStyle.DEFAULT,
     val lyricsStyle: LyricsStyle = LyricsStyle.DEFAULT,
+    val atlusReducedMotion: Boolean = false,
     val homeScreenStyle: HomeScreenStyle = HomeScreenStyle.DEFAULT,
     val dynamicColor: Boolean = false,
     val grayscaleArtwork: Boolean = true,
@@ -87,6 +88,7 @@ class UserPreferences(private val context: Context) {
         val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
         val ALBUM_SCREEN_STYLE = stringPreferencesKey("album_screen_style")
         val LYRICS_STYLE = stringPreferencesKey("lyrics_style")
+        val ATLUS_REDUCED_MOTION = booleanPreferencesKey("atlus_reduced_motion")
         val HOME_SCREEN_STYLE = stringPreferencesKey("home_screen_style")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val GRAYSCALE_ART = booleanPreferencesKey("grayscale_art")
@@ -151,6 +153,7 @@ class UserPreferences(private val context: Context) {
             nowPlayingStyle = npStyle,
             albumScreenStyle = albumStyle,
             lyricsStyle = lyricsStyle,
+            atlusReducedMotion = prefs[Keys.ATLUS_REDUCED_MOTION] ?: false,
             homeScreenStyle = homeStyle,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             grayscaleArtwork = prefs[Keys.GRAYSCALE_ART] ?: true,
@@ -216,6 +219,7 @@ class UserPreferences(private val context: Context) {
     suspend fun setNowPlayingStyle(style: NowPlayingStyle) { context.dataStore.edit { it[Keys.NOW_PLAYING_STYLE] = style.name } }
     suspend fun setAlbumScreenStyle(style: AlbumScreenStyle) { context.dataStore.edit { it[Keys.ALBUM_SCREEN_STYLE] = style.name } }
     suspend fun setLyricsStyle(style: LyricsStyle) { context.dataStore.edit { it[Keys.LYRICS_STYLE] = style.name } }
+    suspend fun setAtlusReducedMotion(v: Boolean) { context.dataStore.edit { it[Keys.ATLUS_REDUCED_MOTION] = v } }
     suspend fun setHomeScreenStyle(style: HomeScreenStyle) { context.dataStore.edit { it[Keys.HOME_SCREEN_STYLE] = style.name } }
     suspend fun setDynamicColor(v: Boolean) { context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = v } }
     suspend fun setGrayscaleArtwork(v: Boolean) { context.dataStore.edit { it[Keys.GRAYSCALE_ART] = v } }

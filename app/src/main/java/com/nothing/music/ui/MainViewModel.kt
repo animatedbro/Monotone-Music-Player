@@ -512,6 +512,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showMessage("HOME SCREEN: ${style.name}")
     }
     fun setDynamicColor(v: Boolean) = viewModelScope.launch { c.preferences.setDynamicColor(v) }
+    fun setAtlusReducedMotion(v: Boolean) = viewModelScope.launch { c.preferences.setAtlusReducedMotion(v) }
     fun setMusicHaptics(v: Boolean) = viewModelScope.launch { c.preferences.setMusicHapticsEnabled(v); c.playerController.refreshAudioFx() }
     fun setHapticMode(m: HapticMode) = viewModelScope.launch { c.preferences.setHapticMode(m) }
     fun setHapticIntensity(i: HapticIntensity) = viewModelScope.launch { c.preferences.setHapticIntensity(i) }

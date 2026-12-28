@@ -194,9 +194,9 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
+            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL || settings.nowPlayingStyle == NowPlayingStyle.ATLUS) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
             .pointerInput(settings.nowPlayingStyle) {
-                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL) {
+                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL && settings.nowPlayingStyle != NowPlayingStyle.ATLUS) {
                     detectVerticalDragGestures { _, dragAmount ->
                         if (dragAmount > 28f) onMinimize()
                     }
@@ -207,6 +207,7 @@ fun NowPlayingScreen(
         val isAmbient = settings.nowPlayingStyle == NowPlayingStyle.AMBIENT
         val isVinyl = settings.nowPlayingStyle == NowPlayingStyle.VINYL
         val isPixel = settings.nowPlayingStyle == NowPlayingStyle.PIXEL
+        val isAtlus = settings.nowPlayingStyle == NowPlayingStyle.ATLUS
         val currentSongId = song?.id ?: -1L
         val canvasVideoUri by remember(currentSongId) {
             vm.observeCanvasVideoUri(currentSongId)
@@ -249,6 +250,69 @@ fun NowPlayingScreen(
                 onNext = { vm.next() },
                 onCycleRepeat = { vm.cycleRepeatMode() },
                 onSeekTo = { vm.seekTo(it) },
+                menuContent = {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (song != null) {
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showAddPlaylist = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showTagEditor = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showSmartInfo = true }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSleepDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("PLAYBACK SPEED", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSpeedDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showEq = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("STANDBY MODE", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; onOpenStandBy() }
+                        )
+                    }
+                }
+            )
+        } else if (isAtlus) {
+            val atlusLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
+            val atlusBpm by vm.currentSongBpm.collectAsStateWithLifecycle()
+            AtlusNowPlayingView(
+                song = song,
+                playback = playback,
+                deezerArt = deezerArt,
+                fallbackTone = rawPrimary,
+                grayscaleArtwork = settings.grayscaleArtwork,
+                reducedMotion = reducedMotion || settings.atlusReducedMotion,
+                lyrics = atlusLyrics,
+                bpm = if (atlusBpm > 0f) atlusBpm else 112f,
+                isLossless = isLossless,
+                spatialAudioEnabled = settings.spatialAudioEnabled,
+                onTap = tap,
+                onMinimize = onMinimize,
+                onOpenLyrics = onOpenLyrics,
+                onOpenArtist = { song?.artist?.let(onOpenArtist) },
+                onOpenMenu = { showMenu = true },
+                onPrevious = { vm.previous() },
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onNext = { vm.next() },
+                onCycleRepeat = { vm.cycleRepeatMode() },
+                onSeekTo = { vm.seekTo(it) },
+                onPlayQueueIndex = { idx -> vm.playSongs(playback.queue, idx) },
                 menuContent = {
                     DropdownMenu(
                         expanded = showMenu,
