@@ -125,7 +125,7 @@ private enum class SettingsSection(
         subtitle = "Home, now playing, album & lyrics",
         icon = Icons.Rounded.Style,
         tint = Color(0xFFE57A9E),
-        keywords = "styles screen home screen default immersive now playing ambient vinyl pixel atlus persona p3r reduced motion album lyrics layout"
+        keywords = "styles screen home screen default immersive now playing ambient vinyl pixel album lyrics layout"
     ),
     AUDIO(
         title = "Player & Audio",
@@ -386,16 +386,10 @@ fun SettingsScreen(
                                         SubSectionLabel("NOW PLAYING STYLE")
                                         Spacer(Modifier.height(6.dp))
                                         NothingSegmentedControl(
-                                            items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT", "VINYL", "PIXEL", "ATLUS"),
+                                            items = listOf("DEFAULT", "IMMERSIVE", "AMBIENT", "VINYL", "PIXEL"),
                                             selectedIndex = settings.nowPlayingStyle.ordinal,
                                             onSelect = { vm.setNowPlayingStyle(NowPlayingStyle.entries[it]) }
                                         )
-                                        if (settings.nowPlayingStyle == NowPlayingStyle.ATLUS) {
-                                            Spacer(Modifier.height(8.dp))
-                                            ToggleRow("ATLUS REDUCED MOTION", settings.atlusReducedMotion) {
-                                                vm.setAtlusReducedMotion(it)
-                                            }
-                                        }
                                         Spacer(Modifier.height(14.dp))
                                         SubSectionLabel("ALBUM SCREEN STYLE")
                                         Spacer(Modifier.height(6.dp))

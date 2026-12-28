@@ -214,12 +214,6 @@ fun MainScreen(
                             fadeIn(tween(200)) togetherWith
                                 (slideOutVertically(tween(290)) { it } + fadeOut(tween(210)))
                         }
-                        targetState is MainDestination.NowPlaying && settings.nowPlayingStyle == NowPlayingStyle.ATLUS -> {
-                            fadeIn(tween(80)) togetherWith fadeOut(tween(60))
-                        }
-                        initialState is MainDestination.NowPlaying && targetState is MainDestination.Tabs && settings.nowPlayingStyle == NowPlayingStyle.ATLUS -> {
-                            fadeIn(tween(100)) togetherWith fadeOut(tween(100))
-                        }
                         targetState is MainDestination.NowPlaying -> {
                             (slideInVertically(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 3 } +
                                 fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith
