@@ -55,11 +55,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.ThumbUp
-import androidx.compose.material.icons.rounded.ThumbUpOffAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.LyricsCacheEntity
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.playback.PlaybackUiState
+import com.nothing.music.playback.RepeatState
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.formatDuration
 import kotlin.math.PI
@@ -177,7 +178,7 @@ fun PixelNowPlayingView(
     onOpenArtist: () -> Unit,
     onOpenQueue: () -> Unit,
     onOpenMenu: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onCycleRepeat: () -> Unit = {},
     onToggleNormalShuffle: () -> Unit,
     onPrevious: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -227,7 +228,6 @@ fun PixelNowPlayingView(
     }
 
     var showLandscapeLyrics by remember(song?.id) { mutableStateOf(false) }
-    val isFavorite = song?.isFavorite == true
     val shuffleActive = playback.normalShuffle || playback.smartShuffle
     val displayedBadge = qualityBadge?.takeIf { it.isNotBlank() }
 
@@ -414,7 +414,7 @@ fun PixelNowPlayingView(
                         Spacer(Modifier.height(20.dp))
 
                         PixelBottomActionDock(
-                            isFavorite = isFavorite,
+                            repeatState = playback.repeatState,
                             shuffleActive = shuffleActive,
                             lyricsActive = showLandscapeLyrics,
                             bgColor = bgColor,
@@ -425,7 +425,7 @@ fun PixelNowPlayingView(
                                 onTap()
                                 showLandscapeLyrics = !showLandscapeLyrics
                             },
-                            onFavorite = { onTap(); onToggleFavorite() },
+                            onCycleRepeat = { onTap(); onCycleRepeat() },
                             onShuffle = { onTap(); onToggleNormalShuffle() },
                             onQueue = { onTap(); onOpenQueue() },
                             onMore = { onTap(); onOpenMenu() },
@@ -542,7 +542,7 @@ fun PixelNowPlayingView(
                     Spacer(Modifier.height(24.dp))
 
                     PixelBottomActionDock(
-                        isFavorite = isFavorite,
+                        repeatState = playback.repeatState,
                         shuffleActive = shuffleActive,
                         lyricsActive = false,
                         bgColor = bgColor,
@@ -550,7 +550,7 @@ fun PixelNowPlayingView(
                         inkColor = inkColor,
                         height = 52.dp,
                         onLyrics = { onTap(); onOpenLyrics() },
-                        onFavorite = { onTap(); onToggleFavorite() },
+                        onCycleRepeat = { onTap(); onCycleRepeat() },
                         onShuffle = { onTap(); onToggleNormalShuffle() },
                         onQueue = { onTap(); onOpenQueue() },
                         onMore = { onTap(); onOpenMenu() },
@@ -750,7 +750,7 @@ private fun PixelPrevAndSeekRow(
 
 @Composable
 private fun PixelBottomActionDock(
-    isFavorite: Boolean,
+    repeatState: RepeatState,
     shuffleActive: Boolean,
     lyricsActive: Boolean,
     bgColor: Color,
@@ -758,7 +758,7 @@ private fun PixelBottomActionDock(
     inkColor: Color,
     height: Dp,
     onLyrics: () -> Unit,
-    onFavorite: () -> Unit,
+    onCycleRepeat: () -> Unit,
     onShuffle: () -> Unit,
     onQueue: () -> Unit,
     onMore: () -> Unit,
@@ -782,14 +782,15 @@ private fun PixelBottomActionDock(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             onClick = onLyrics
         )
+        val repeatActive = repeatState != RepeatState.OFF
         DockActionButton(
-            icon = if (isFavorite) Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
-            contentDescription = "Favorite",
-            bg = if (isFavorite) inkColor else chipColor,
-            tint = if (isFavorite) bgColor else inkColor,
+            icon = if (repeatState == RepeatState.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            contentDescription = "Loop",
+            bg = if (repeatActive) inkColor else chipColor,
+            tint = if (repeatActive) bgColor else inkColor,
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            onClick = onFavorite
+            onClick = onCycleRepeat
         )
         DockActionButton(
             icon = Icons.Rounded.Shuffle,

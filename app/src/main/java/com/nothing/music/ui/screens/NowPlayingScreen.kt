@@ -308,7 +308,7 @@ fun NowPlayingScreen(
                 onOpenArtist = { song?.artist?.let(onOpenArtist) },
                 onOpenQueue = { showQueue = true },
                 onOpenMenu = { showMenu = true },
-                onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
+                onCycleRepeat = { vm.cycleRepeatMode() },
                 onToggleNormalShuffle = { vm.toggleNormalShuffle() },
                 onPrevious = { vm.previous() },
                 onTogglePlayPause = { vm.togglePlayPause() },
