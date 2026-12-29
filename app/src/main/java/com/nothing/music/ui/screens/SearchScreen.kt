@@ -124,6 +124,36 @@ fun SearchScreen(vm: MainViewModel) {
         DotGridBackground()
 
         when {
+            groupDetail != null -> {
+                val d = groupDetail!!
+                val primaryArtist = d.songs.firstOrNull()?.artist ?: ""
+                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
+                LaunchedEffect(d.isAlbum, primaryArtist) {
+                    if (d.isAlbum && primaryArtist.isNotBlank()) {
+                        albumArtistImg = vm.loadArtistImage(primaryArtist)
+                    }
+                }
+                GroupSongsDetailView(
+                    title = d.title,
+                    subtitle = d.subtitle,
+                    songs = d.songs,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    grayscale = settings.grayscaleArtwork,
+                    isAlbum = d.isAlbum,
+                    albumStyle = settings.albumScreenStyle,
+                    artistImagePath = albumArtistImg,
+                    onBack = { groupDetail = null },
+                    onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
+                    onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },
+                    onSongClick = { idx -> vm.playSongs(d.songs, idx, isAlbumPlayback = d.isAlbum) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it }
+                )
+            }
             openArtistName != null -> {
                 val artistName = openArtistName!!
                 val artistSongs = remember(artistName, allSongs, settings.multiArtistParsing) {
@@ -168,7 +198,10 @@ fun SearchScreen(vm: MainViewModel) {
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTarget = it },
                     onEditTags = { tagTarget = it },
-                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
+                    onOpenAlbum = { albName, albArtist, albSongs ->
+                        groupDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                    }
                 )
             }
 
@@ -194,36 +227,6 @@ fun SearchScreen(vm: MainViewModel) {
                 )
             }
 
-            groupDetail != null -> {
-                val d = groupDetail!!
-                val primaryArtist = d.songs.firstOrNull()?.artist ?: ""
-                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
-                LaunchedEffect(d.isAlbum, primaryArtist) {
-                    if (d.isAlbum && primaryArtist.isNotBlank()) {
-                        albumArtistImg = vm.loadArtistImage(primaryArtist)
-                    }
-                }
-                GroupSongsDetailView(
-                    title = d.title,
-                    subtitle = d.subtitle,
-                    songs = d.songs,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    grayscale = settings.grayscaleArtwork,
-                    isAlbum = d.isAlbum,
-                    albumStyle = settings.albumScreenStyle,
-                    artistImagePath = albumArtistImg,
-                    onBack = { groupDetail = null },
-                    onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
-                    onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },
-                    onSongClick = { idx -> vm.playSongs(d.songs, idx, isAlbumPlayback = d.isAlbum) },
-                    onPlayNext = { vm.playNext(it) },
-                    onAddToQueue = { vm.addToQueue(it) },
-                    onToggleFavorite = { vm.toggleFavorite(it) },
-                    onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it }
-                )
-            }
 
             else -> {
                 Column(modifier = Modifier.fillMaxSize()) {

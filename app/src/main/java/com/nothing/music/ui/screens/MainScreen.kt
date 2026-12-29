@@ -273,30 +273,58 @@ fun MainScreen(
                         }
                         albumArtMap = resolved
                     }
+                    var artistAlbumDetail by remember(aName) { mutableStateOf<GroupDetail?>(null) }
                     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                        ArtistPageScreen(
-                            artistName = aName,
-                            songs = artistSongs,
-                            currentSongId = currentSong?.id,
-                            isPlaying = isPlaying,
-                            grayscale = settings.grayscaleArtwork,
-                            isPinned = false,
-                            dynamicColor = settings.dynamicColor,
-                            artistImagePath = artImg,
-                            albumArtOverrides = albumArtMap,
-                            onBack = { nowPlayingArtist = null },
-                            onTogglePin = { vm.pinItem("ARTIST:$aName", "ARTIST", 0L, aName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L) },
-                            onPlayAll = { vm.playSongs(artistSongs, 0) },
-                            onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
-                            onStartStation = { vm.startStation(it) },
-                            onSongClick = { idx -> vm.playSongs(artistSongs, idx) },
-                            onPlayNext = { vm.playNext(it) },
-                            onAddToQueue = { vm.addToQueue(it) },
-                            onToggleFavorite = { vm.toggleFavorite(it) },
-                            onAddToPlaylist = {},
-                            onEditTags = {},
-                            onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
-                        )
+                        if (artistAlbumDetail != null) {
+                            val detail = artistAlbumDetail!!
+                            GroupSongsDetailView(
+                                title = detail.title,
+                                subtitle = detail.subtitle,
+                                songs = detail.songs,
+                                currentSongId = currentSong?.id,
+                                isPlaying = isPlaying,
+                                grayscale = settings.grayscaleArtwork,
+                                isAlbum = true,
+                                albumStyle = settings.albumScreenStyle,
+                                artistImagePath = artImg,
+                                onBack = { artistAlbumDetail = null },
+                                onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = true) },
+                                onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = true) },
+                                onSongClick = { idx -> vm.playSongs(detail.songs, idx, isAlbumPlayback = true) },
+                                onPlayNext = { vm.playNext(it) },
+                                onAddToQueue = { vm.addToQueue(it) },
+                                onToggleFavorite = { vm.toggleFavorite(it) },
+                                onAddToPlaylist = {},
+                                onEditTags = {}
+                            )
+                        } else {
+                            ArtistPageScreen(
+                                artistName = aName,
+                                songs = artistSongs,
+                                currentSongId = currentSong?.id,
+                                isPlaying = isPlaying,
+                                grayscale = settings.grayscaleArtwork,
+                                isPinned = false,
+                                dynamicColor = settings.dynamicColor,
+                                artistImagePath = artImg,
+                                albumArtOverrides = albumArtMap,
+                                onBack = { nowPlayingArtist = null },
+                                onTogglePin = { vm.pinItem("ARTIST:$aName", "ARTIST", 0L, aName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L) },
+                                onPlayAll = { vm.playSongs(artistSongs, 0) },
+                                onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
+                                onStartStation = { vm.startStation(it) },
+                                onSongClick = { idx -> vm.playSongs(artistSongs, idx) },
+                                onPlayNext = { vm.playNext(it) },
+                                onAddToQueue = { vm.addToQueue(it) },
+                                onToggleFavorite = { vm.toggleFavorite(it) },
+                                onAddToPlaylist = {},
+                                onEditTags = {},
+                                onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
+                                onOpenAlbum = { albName, albArtist, albSongs ->
+                                    artistAlbumDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                                }
+                            )
+                        }
                     }
                 }
 

@@ -1,4 +1,4 @@
-# 🎧 MONOTONE — Offline Nothing-Inspired Music Player (`v4.5.0-beta` / Auto-Versioned Beta)
+# 🎧 MONOTONE — Offline Nothing-Inspired Music Player (Auto-Versioned Beta)
 
 > **Pure minimalism. 120 FPS fluidity. 100% offline-first.**
 >
@@ -8,13 +8,20 @@
 
 ### 🎨 Screen Styles, Themes & 120 FPS Motion
 
-* **Customizable Screen Styles (`Settings → Appearance & UI`):**
+* **Customizable Screen Styles (`Settings → Screen Styles`):**
+  Tap any style category card (**Home Screen Style**, **Now Playing Style**, **Album Screen Style**, or **Lyrics Screen Style**) to choose from a clean rounded bottom-sheet picker with full descriptions and active checkmarks:
 
-  * **Now Playing:** Choose **DEFAULT**, **IMMERSIVE**, or **AMBIENT** (edge-to-edge artwork fading into extracted album colors with floating controls).
+  * **Home Screen:** Choose **DEFAULT** or **IMMERSIVE** (full-bleed blurred hero backdrop, adaptive pastel accent, overlapping circular mini-artworks, scalloped 10-lobe Starburst Play/Pause button, collapsing top bar, **Your orbit** 3×3 pager, **Discover for you**, **Curated mixes**, **Your daily discover**, **Quick picks**, and **Recently added**).
+
+  * **Now Playing (6 Styles):** Choose **DEFAULT**, **IMMERSIVE**, **AMBIENT**, **VINYL**, **PIXEL** (warm adaptive pastel palette, breathing artwork, `SQ` lossless badge, expressive wavy seekbar, and 5-action segmented pill dock with **Loop / Repeat**), or **GLASS** (Liquid Glass-inspired blurred backdrop, spring-breathing floating artwork, frosted glass Favorite & More pills, expanding glass seekbar, live hardware-synced media volume slider, and minimal bottom dock).
 
   * **Album Screen:** Choose **DEFAULT**, **IMMERSIVE**, or **AMBIENT** (full-bleed parallax cover, HSV-balanced velvety album-toned backdrop, crisp dark-scrim back button, morphing scroll header with mini cover pill, album summary blurb, rounded-square **Favorite / Play-Pause / Shuffle** cluster, and capsule highlight with equalizer icon on the active track).
 
   * **Lyrics Screen:** Choose **DEFAULT** or **AMBIENT** (left-aligned synced lyrics on an album-colored gradient, wavy **`DottedSeekBar`**, pronunciation toggle, and floating transport icons).
+
+* **Dedicated Landscape 2-Column Mode:** Rotating to horizontal mode on **Pixel**, **Immersive**, **Ambient**, **Vinyl**, or **Glass** switches to an unclipped 2-column layout with wavy seekbar, `SQ` badge, optional Canvas video loop (disabled for Vinyl), and inline auto-scrolling synced lyrics crossfade.
+
+* **Grouped Settings Hub:** Live `Search settings` pill bar, rounded grouped cards (**Look and feel**, **Listening**, **Library and content**, **System**) with tinted icons, smooth slide + fade section transitions, predictive back navigation, and a 2-column **Studios** launcher (**Widget Studio** & **Canvas Loops**).
 
 * **Themes & Artwork:** Switch between **System**, **Dark**, **Light**, and **Pure AMOLED (`#000000`)**, optional **Material You Dynamic Color**, and classic **Grayscale** vs. **Original Color Artwork**.
 
@@ -24,11 +31,25 @@
 
 * **Gestures:** Tactile spring-bounce buttons, **swipe right/left** on the Mini Player or Now Playing title to skip/go back, and **swipe up/down** to expand/minimize.
 
+### 🎬 Local Canvas Video Loops
+
+* **Per-Track Looping Video Backgrounds:** Attach, replace, or remove local `.mp4` / `.webm` Canvas video loops right from the overflow menu in **Immersive**, **Ambient**, and **Glass** Now Playing styles (both portrait and landscape).
+* **Tuned Readability:** Canvas loops play full-bleed behind the controls with adaptive vertical gradient scrims; in **Glass** mode, the square floating artwork hides automatically while a video loop is active.
+* **Canvas Loops Studio:** Manage attached track loops centrally from **Settings → Studios → Canvas Loops**.
+
+### 👤 Reworked Artist Page & Full-Screen Album Navigation
+
+* **Parallax Hero & Sticky Header:** Full-bleed artist artwork gently parallaxes upward and fades smoothly into a solid sticky `← Artist Name ⋯` top bar on scroll.
+* **Centered Identity & Controls:** Artist title, real offline library stats (`plays`, `tracks`, `releases`, total duration), and a 3-button action row (**Shuffle**, prominent white **PLAY** pill, and **Pin / Follow**).
+* **Latest Release Hero Card:** Rounded dark-slate accent-tinted card showcasing the artist's newest release with badge, artwork, title, and `Album / EP / Single · Year` metadata.
+* **Popular Tracks Pager:** 4-row `HorizontalPager` with right-edge peek, mini circular Play button, rounded pill highlight with an animated 3-bar equalizer on the active track, and per-track overflow action sheet.
+* **Albums & Singles Carousels:** Discography splits cleanly into **Albums** and **Singles and EPs**; tapping **Latest release**, any album, or any single/EP opens the exact full-screen **Album page** (`GroupSongsDetailView`, respecting your chosen Album Screen Style) across **Library**, **Search**, and **Now Playing**, with Back returning cleanly to the Artist page.
+
 ### 🔊 Audiophile Playback, Dual-Deck AutoMix DJ & Music Haptics
 
 * **Plays Every Local Format:** MP3, FLAC, ALAC, WAV, APE, AAC, M4A, OGG, OPUS, MKA, AMR, MIDI, WMA, AC3, and DTS via **Media3 ExoPlayer + MIDI + Jellyfin FFmpeg**.
 
-* **Spatial Audio & Lossless:** `LOSSLESS` & `SPATIAL // ATMOS` badges with Android `Spatializer` (compatible headphones/receivers) and `Virtualizer` fallback.
+* **Spatial Audio & Lossless:** `LOSSLESS` / `SQ` & `SPATIAL // ATMOS` badges with Android `Spatializer` (compatible headphones/receivers) and `Virtualizer` fallback.
 
 * **Adaptive Dual-Deck AutoMix DJ:** Analyzes each track's **BPM, energy, rhythm steadiness, and trailing silence** on-device, then uses a secondary deck to beat-match tempo, apply reverb filter-fades, and trim dead air (auto-off during sequential album playback).
 
@@ -70,21 +91,21 @@
 
 * **1000×1000 XL Deezer Artwork:** Prioritizes `picture_xl` / `cover_xl` over `big`/`medium` for artists, albums, and songs, and automatically upgrades previously cached `250×250` / `500×500` covers to `1000×1000`.
 
-* **Card Search, Pins & Artist Pages:** Recent search chips, 2-column Genres & Moods grid, live search across songs/artists/albums/playlists/lyrics, up to 6 pinned favorites, and curated Artist Pages with one-tap **Start Station**.
+* **Unified Card Search & Custom Genre Covers:** Recent search chips, 2-column Genres & Moods grid with custom cover picking, live search across songs/artists/albums/playlists/lyrics, and up to 6 pinned favorites.
 
 * **Fast A–Z Scroller & Tag Editor:** Smooth alphabet sidebar with floating dot-matrix bubble, multi-artist parsing (`; / , feat.`), customizable tab order, and in-place JAudioTagger metadata editing.
 
-### 🔄 Widgets, Auto-Backup, Versioning & In-App Updates
+### 🔄 Widget Studio, Auto-Backup, Versioning & In-App Updates
 
-* **Home Screen Widgets & Cast:** Glance monochrome playback widgets + wireless audio/Cast shortcut.
+* **Home Screen Widgets & Widget Studio:** Glance playback widgets including the **Monotone Vinyl Widget**, customizable inside **Settings → Studios → Widget Studio**, plus wireless audio/Cast shortcut.
 
 * **Working In-App Updates:** Queries all GitHub Releases (including beta pre-releases) with `Cache-Control: no-cache`, picks the highest semantic version with an `.apk` asset, and prompts `canRequestPackageInstalls()` for seamless in-place updates.
 
-* **Dynamic Beta Versioning & Changelog:** Auto-increments beta tags from `v3.3.0-beta` with rollover after minor `.5` (`v3.5.0-beta → v4.0.0-beta`, `v4.5.0-beta → v5.0.0-beta`), reflected live in the **BETA** changelog sheet.
+* **Dynamic Beta Versioning & Changelog:** Auto-increments beta tags with rollover after minor `.5`, reflected live in the **BETA** changelog sheet.
 
 * **Persistent Signing & Auto-Backup:** Signed consistently with `app/debug.keystore` so updates install cleanly over existing builds, plus automatic JSON backups in `Documents/Monotone/monotone_auto_backup.json`.
 
-* **Streamlined Identity:** Uses the single clean default Monotone app icon (removed the legacy Lumiv alternate icon).
+* **Streamlined Identity:** Uses the single clean default Monotone app icon.
 
 ## 🚀 How to Build & Install the APK
 

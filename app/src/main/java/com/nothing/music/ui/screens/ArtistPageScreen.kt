@@ -177,7 +177,8 @@ fun ArtistPageScreen(
             val idx = songs.indexOf(albumSongs.first()).coerceAtLeast(0)
             onSongClick(idx)
         }
-    }
+    },
+    onOpenAlbum: ((albumName: String, artistName: String, albumSongs: List<SongEntity>) -> Unit)? = null
 ) {
     @Suppress("UNUSED_VARIABLE")
     val appColors = LocalNothingColors.current
@@ -450,7 +451,7 @@ fun ArtistPageScreen(
                                 )
                             )
                             .border(0.6.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-                            .clickable { selectedRelease = latestRelease }
+                            .clickable { if (onOpenAlbum != null) onOpenAlbum(latestRelease.name, artistName, latestRelease.songs) else selectedRelease = latestRelease }
                             .padding(14.dp)
                     ) {
                         Row(
@@ -604,7 +605,7 @@ fun ArtistPageScreen(
                                 release = release,
                                 grayscale = grayscale,
                                 palette = palette,
-                                onClick = { selectedRelease = release }
+                                onClick = { if (onOpenAlbum != null) onOpenAlbum(release.name, artistName, release.songs) else selectedRelease = release }
                             )
                         }
                     }
@@ -632,7 +633,7 @@ fun ArtistPageScreen(
                                 release = release,
                                 grayscale = grayscale,
                                 palette = palette,
-                                onClick = { selectedRelease = release }
+                                onClick = { if (onOpenAlbum != null) onOpenAlbum(release.name, artistName, release.songs) else selectedRelease = release }
                             )
                         }
                     }

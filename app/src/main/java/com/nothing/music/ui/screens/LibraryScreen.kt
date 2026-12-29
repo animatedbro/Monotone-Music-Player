@@ -144,8 +144,8 @@ fun LibraryScreen(
 
     MonotonePredictiveBackHandler(enabled = openArtistName != null || groupDetail != null || selectionMode) {
         when {
-            openArtistName != null -> openArtistName = null
             groupDetail != null -> groupDetail = null
+            openArtistName != null -> openArtistName = null
             selectionMode -> selectedIds.clear()
         }
     }
@@ -154,6 +154,36 @@ fun LibraryScreen(
         DotGridBackground()
 
         when {
+            groupDetail != null -> {
+                val detail = groupDetail!!
+                val primaryArtist = detail.songs.firstOrNull()?.artist ?: ""
+                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
+                LaunchedEffect(detail.isAlbum, primaryArtist) {
+                    if (detail.isAlbum && primaryArtist.isNotBlank()) {
+                        albumArtistImg = vm.loadArtistImage(primaryArtist)
+                    }
+                }
+                GroupSongsDetailView(
+                    title = detail.title,
+                    subtitle = detail.subtitle,
+                    songs = detail.songs,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    grayscale = settings.grayscaleArtwork,
+                    isAlbum = detail.isAlbum,
+                    albumStyle = settings.albumScreenStyle,
+                    artistImagePath = albumArtistImg,
+                    onBack = { groupDetail = null },
+                    onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = detail.isAlbum) },
+                    onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = detail.isAlbum) },
+                    onSongClick = { idx -> vm.playSongs(detail.songs, idx, isAlbumPlayback = detail.isAlbum) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTargetSongs = listOf(it) },
+                    onEditTags = { tagEditSongs = listOf(it) }
+                )
+            }
             openArtistName != null -> {
                 val artistName = openArtistName!!
                 val artistSongs = remember(artistName, allSongs, settings.multiArtistParsing) {
@@ -198,40 +228,13 @@ fun LibraryScreen(
                     onToggleFavorite = { vm.toggleFavorite(it) },
                     onAddToPlaylist = { playlistTargetSongs = listOf(it) },
                     onEditTags = { tagEditSongs = listOf(it) },
-                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) }
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
+                    onOpenAlbum = { albName, albArtist, albSongs ->
+                        groupDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                    }
                 )
             }
 
-            groupDetail != null -> {
-                val detail = groupDetail!!
-                val primaryArtist = detail.songs.firstOrNull()?.artist ?: ""
-                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
-                LaunchedEffect(detail.isAlbum, primaryArtist) {
-                    if (detail.isAlbum && primaryArtist.isNotBlank()) {
-                        albumArtistImg = vm.loadArtistImage(primaryArtist)
-                    }
-                }
-                GroupSongsDetailView(
-                    title = detail.title,
-                    subtitle = detail.subtitle,
-                    songs = detail.songs,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    grayscale = settings.grayscaleArtwork,
-                    isAlbum = detail.isAlbum,
-                    albumStyle = settings.albumScreenStyle,
-                    artistImagePath = albumArtistImg,
-                    onBack = { groupDetail = null },
-                    onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = detail.isAlbum) },
-                    onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = detail.isAlbum) },
-                    onSongClick = { idx -> vm.playSongs(detail.songs, idx, isAlbumPlayback = detail.isAlbum) },
-                    onPlayNext = { vm.playNext(it) },
-                    onAddToQueue = { vm.addToQueue(it) },
-                    onToggleFavorite = { vm.toggleFavorite(it) },
-                    onAddToPlaylist = { playlistTargetSongs = listOf(it) },
-                    onEditTags = { tagEditSongs = listOf(it) }
-                )
-            }
 
             else -> {
                 Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
