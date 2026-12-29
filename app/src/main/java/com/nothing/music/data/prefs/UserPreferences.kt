@@ -257,6 +257,18 @@ class UserPreferences(private val context: Context) {
     suspend fun removeScanFolder(u: String) { context.dataStore.edit { it[Keys.SCAN_FOLDERS] = (it[Keys.SCAN_FOLDERS] ?: emptySet()) - u } }
     suspend fun addExcludedFolder(p: String) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = (it[Keys.EXCLUDED_FOLDERS] ?: emptySet()) + p } }
     suspend fun removeExcludedFolder(p: String) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = (it[Keys.EXCLUDED_FOLDERS] ?: emptySet()) - p } }
+    suspend fun setScanFolders(folders: Set<String>) { context.dataStore.edit { it[Keys.SCAN_FOLDERS] = folders } }
+    suspend fun setExcludedFolders(folders: Set<String>) { context.dataStore.edit { it[Keys.EXCLUDED_FOLDERS] = folders } }
+    suspend fun setGenreCoverAlbumIds(covers: Map<String, Long>) {
+        context.dataStore.edit { prefs ->
+            val obj = org.json.JSONObject()
+            covers.forEach { (k, v) ->
+                val cleanKey = k.trim().lowercase()
+                if (cleanKey.isNotEmpty() && v > 0L) obj.put(cleanKey, v)
+            }
+            prefs[Keys.GENRE_COVERS_JSON] = obj.toString()
+        }
+    }
 
     private fun parseGenreCovers(raw: String?): Map<String, Long> {
         if (raw.isNullOrBlank()) return emptyMap()

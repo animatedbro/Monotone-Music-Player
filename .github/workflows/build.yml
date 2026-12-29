@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -24,20 +26,21 @@ jobs:
       - name: Download bundled Google Fonts (Doto, DotGothic16 & Space Mono)
         run: |
           mkdir -p app/src/main/res/font app/src/main/assets/licenses
+          CURL_FLAGS="-fsSL --retry 5 --retry-all-errors --retry-delay 3"
           if [ ! -f app/src/main/res/font/doto_regular.ttf ]; then
-            curl -fsSL -o app/src/main/res/font/doto_regular.ttf "https://github.com/google/fonts/raw/main/ofl/doto/Doto%5BROND%2Cwght%5D.ttf"
+            curl $CURL_FLAGS -o app/src/main/res/font/doto_regular.ttf "https://github.com/google/fonts/raw/main/ofl/doto/Doto%5BROND%2Cwght%5D.ttf"
           fi
           if [ ! -f app/src/main/assets/licenses/DOTO_OFL.txt ]; then
-            curl -fsSL -o app/src/main/assets/licenses/DOTO_OFL.txt "https://github.com/google/fonts/raw/main/ofl/doto/OFL.txt"
+            curl $CURL_FLAGS -o app/src/main/assets/licenses/DOTO_OFL.txt "https://github.com/google/fonts/raw/main/ofl/doto/OFL.txt"
           fi
           if [ ! -f app/src/main/res/font/dotgothic16_regular.ttf ]; then
-            curl -fsSL -o app/src/main/res/font/dotgothic16_regular.ttf "https://github.com/google/fonts/raw/main/ofl/dotgothic16/DotGothic16-Regular.ttf"
+            curl $CURL_FLAGS -o app/src/main/res/font/dotgothic16_regular.ttf "https://github.com/google/fonts/raw/main/ofl/dotgothic16/DotGothic16-Regular.ttf"
           fi
           if [ ! -f app/src/main/res/font/space_mono_regular.ttf ]; then
-            curl -fsSL -o app/src/main/res/font/space_mono_regular.ttf "https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Regular.ttf"
+            curl $CURL_FLAGS -o app/src/main/res/font/space_mono_regular.ttf "https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Regular.ttf"
           fi
           if [ ! -f app/src/main/res/font/space_mono_bold.ttf ]; then
-            curl -fsSL -o app/src/main/res/font/space_mono_bold.ttf "https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Bold.ttf"
+            curl $CURL_FLAGS -o app/src/main/res/font/space_mono_bold.ttf "https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Bold.ttf"
           fi
 
       - name: Compute Next Beta Version
@@ -112,6 +115,50 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
+      - name: Generate Release Notes
+        if: github.ref == 'refs/heads/main'
+        run: |
+          python3 - << 'PYEOF'
+          import os, subprocess
+          from pathlib import Path
+
+          out = Path("release_notes.md")
+          curated = Path("RELEASE_NOTES.md")
+          parts = []
+
+          if curated.exists():
+              text = curated.read_text(encoding="utf-8").strip()
+              if text:
+                  parts.append(text)
+
+          # Always collect commit messages since the previous tag as a fallback or supplement
+          prev_tag = subprocess.run(
+              ["git", "describe", "--tags", "--abbrev=0"],
+              capture_output=True, text=True
+          ).stdout.strip()
+
+          log_range = f"{prev_tag}..HEAD" if prev_tag else "HEAD~10..HEAD"
+          commits = subprocess.run(
+              ["git", "log", log_range, "--no-merges", "--pretty=format:- %s"],
+              capture_output=True, text=True
+          ).stdout.strip()
+
+          if not commits:
+              commits = subprocess.run(
+                  ["git", "log", "-n", "10", "--no-merges", "--pretty=format:- %s"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+
+          if not parts:
+              parts.append("## What's Changed\n\n### Changes\n" + (commits or "- Maintenance and bug fixes."))
+          elif commits:
+              parts.append("### Commits\n" + commits)
+
+          out.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
+          print("Generated release_notes.md:")
+          print(out.read_text(encoding="utf-8"))
+          PYEOF
+
       - name: Publish GitHub Release for In-App Updates
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -121,4 +168,4 @@ jobs:
           prerelease: true
           make_latest: true
           files: app/build/outputs/apk/release/app-release.apk
-          generate_release_notes: true
+          body_path: release_notes.md

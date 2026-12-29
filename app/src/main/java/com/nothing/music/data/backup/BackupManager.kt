@@ -92,7 +92,7 @@ enum class BackupSection(
 }
 
 data class BackupPayload(
-    val version: Int = 4,
+    val version: Int = 5,
     val appVersion: String = BuildConfig.VERSION_NAME,
     val exportedAt: Long = System.currentTimeMillis(),
     val sections: List<String> = emptyList(),
@@ -555,22 +555,33 @@ class BackupManager(
 
         if (BackupSection.SETTINGS in selectedSections) {
             payload.settings?.let { s ->
-                prefs.setThemeMode(s.themeMode)
-                prefs.setNowPlayingStyle(s.nowPlayingStyle)
-                prefs.setAlbumScreenStyle(s.albumScreenStyle)
-                prefs.setLyricsStyle(s.lyricsStyle)
+                val defaults = AppSettings()
+                @Suppress("USELESS_ELVIS")
+                prefs.setThemeMode(s.themeMode ?: defaults.themeMode)
+                @Suppress("USELESS_ELVIS")
+                prefs.setNowPlayingStyle(s.nowPlayingStyle ?: defaults.nowPlayingStyle)
+                @Suppress("USELESS_ELVIS")
+                prefs.setAlbumScreenStyle(s.albumScreenStyle ?: defaults.albumScreenStyle)
+                @Suppress("USELESS_ELVIS")
+                prefs.setLyricsStyle(s.lyricsStyle ?: defaults.lyricsStyle)
+                @Suppress("USELESS_ELVIS")
+                prefs.setHomeScreenStyle(s.homeScreenStyle ?: defaults.homeScreenStyle)
                 prefs.setDynamicColor(s.dynamicColor)
                 prefs.setGrayscaleArtwork(s.grayscaleArtwork)
                 prefs.setAutoFetchArtistArt(s.autoFetchArtistArt)
                 prefs.setArtDrivenBackdrop(s.artDrivenBackdrop)
                 prefs.setHapticsEnabled(s.hapticsEnabled)
                 prefs.setMusicHapticsEnabled(s.musicHapticsEnabled)
-                prefs.setHapticMode(s.hapticMode)
-                prefs.setHapticIntensity(s.hapticIntensity)
+                @Suppress("USELESS_ELVIS")
+                prefs.setHapticMode(s.hapticMode ?: defaults.hapticMode)
+                @Suppress("USELESS_ELVIS")
+                prefs.setHapticIntensity(s.hapticIntensity ?: defaults.hapticIntensity)
                 prefs.setClickSoundEnabled(s.clickSoundEnabled)
-                prefs.setTransitionMode(s.transitionMode)
+                @Suppress("USELESS_ELVIS")
+                prefs.setTransitionMode(s.transitionMode ?: defaults.transitionMode)
                 prefs.setAutoMixEnabled(s.autoMixEnabled)
-                prefs.setAutoMixLength(s.autoMixLength)
+                @Suppress("USELESS_ELVIS")
+                prefs.setAutoMixLength(s.autoMixLength ?: defaults.autoMixLength)
                 prefs.setCrossfadeMs(s.crossfadeMs)
                 prefs.setAutoMixEffects(s.autoMixEffectsEnabled)
                 prefs.setGaplessEnabled(s.gaplessEnabled)
@@ -581,12 +592,23 @@ class BackupManager(
                 prefs.setLyricsFontSizeSp(s.lyricsFontSizeSp)
                 prefs.setShowPronunciation(s.showPronunciation)
                 prefs.setShowCanvasVisuals(s.showCanvasVisuals)
+                prefs.setCanvasEnabled(s.canvasEnabled)
+                prefs.setCanvasFolderUri(s.canvasFolderUri)
+                @Suppress("USELESS_ELVIS")
+                prefs.setScanFolders(s.scanFolders ?: defaults.scanFolders)
+                @Suppress("USELESS_ELVIS")
+                prefs.setExcludedFolders(s.excludedFolders ?: defaults.excludedFolders)
                 prefs.setMultiArtistParsing(s.multiArtistParsing)
-                prefs.setLibraryTabsOrder(s.libraryTabsOrder)
-                prefs.setPinDefaultAction(s.pinDefaultAction)
-                prefs.setSort(s.sortField, s.sortAscending)
+                @Suppress("USELESS_ELVIS")
+                prefs.setLibraryTabsOrder(s.libraryTabsOrder?.takeIf { it.isNotEmpty() } ?: defaults.libraryTabsOrder)
+                @Suppress("USELESS_ELVIS")
+                prefs.setPinDefaultAction(s.pinDefaultAction ?: defaults.pinDefaultAction)
+                @Suppress("USELESS_ELVIS")
+                prefs.setSort(s.sortField ?: defaults.sortField, s.sortAscending)
                 prefs.setShuffleModes(s.normalShuffleEnabled, s.smartShuffleEnabled)
                 prefs.setRepeatMode(s.repeatMode)
+                @Suppress("USELESS_ELVIS")
+                prefs.setGenreCoverAlbumIds(s.genreCoverAlbumIds ?: defaults.genreCoverAlbumIds)
                 restoredSections++
             }
         }

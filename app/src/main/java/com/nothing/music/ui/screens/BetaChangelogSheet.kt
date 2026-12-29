@@ -161,20 +161,25 @@ private suspend fun fetchGitHubReleases(): List<ReleaseEntry> = withContext(Disp
         arr.filter { !it.draft && it.tagName.isNotBlank() }
             .map { dto ->
                 val datePart = dto.publishedAt.take(10)
+                val isCurrentBuild = normalizeReleaseTag(dto.tagName) == currentNorm
                 val parsed = parseReleaseBody(dto.body).ifEmpty {
-                    listOf(
-                        ParsedSection(
-                            "NOTES",
-                            listOf("No release notes were published for this version.")
+                    if (isCurrentBuild) {
+                        fallbackOfflineReleases().first().sections
+                    } else {
+                        listOf(
+                            ParsedSection(
+                                "NOTES",
+                                listOf("Release notes were not attached to this older build.")
+                            )
                         )
-                    )
+                    }
                 }
                 ReleaseEntry(
                     tag = dto.tagName,
                     title = dto.name.ifBlank { dto.tagName },
                     date = datePart,
                     sections = parsed,
-                    isCurrent = normalizeReleaseTag(dto.tagName) == currentNorm
+                    isCurrent = isCurrentBuild
                 )
             }
     }
