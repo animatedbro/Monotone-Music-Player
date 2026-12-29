@@ -117,6 +117,7 @@ import com.nothing.music.ui.theme.DotMatrixFont
 import com.nothing.music.ui.theme.LocalNothingColors
 import com.nothing.music.ui.theme.SpaceMonoFont
 import com.nothing.music.ui.theme.rememberNowPlayingTones
+import com.nothing.music.data.lyrics.LrcParser
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
