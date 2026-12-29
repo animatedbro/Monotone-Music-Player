@@ -373,7 +373,10 @@ fun NowPlayingScreen(
                 }
             )
         } else if (isMoody && !isLandscapeNowPlaying) {
-            val moodyLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
+            val moodyLyricsEntity by vm.currentLyrics.collectAsStateWithLifecycle()
+            val moodyLyrics = remember(moodyLyricsEntity?.syncedLrc) {
+                moodyLyricsEntity?.syncedLrc?.takeIf { it.isNotBlank() }?.let { LrcParser.parse(it) } ?: emptyList()
+            }
             MoodyNowPlayingView(
                 song = song,
                 playback = playback,

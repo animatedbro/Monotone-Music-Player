@@ -520,7 +520,7 @@ fun MaterialNowPlayingView(
                 MaterialDockButton(
                     icon = Icons.Rounded.Shuffle,
                     contentDescription = "Shuffle",
-                    active = playback.normalShuffleEnabled,
+                    active = playback.normalShuffle,
                     activeBg = softCreamInk,
                     activeInk = darkInk,
                     idleBg = dockIdleTarget,

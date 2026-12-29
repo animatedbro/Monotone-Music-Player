@@ -529,7 +529,7 @@ fun MoodyNowPlayingView(
                 MoodyTransportToggleIcon(
                     icon = Icons.Rounded.Shuffle,
                     contentDescription = "Shuffle",
-                    active = playback.normalShuffleEnabled,
+                    active = playback.normalShuffle,
                     onClick = { onTap(); onToggleNormalShuffle() }
                 )
 
@@ -629,7 +629,7 @@ fun MoodyNowPlayingView(
                 MoodyUtilityIcon(
                     icon = Icons.Rounded.AutoAwesome,
                     contentDescription = "Smart Shuffle",
-                    active = playback.smartShuffleEnabled,
+                    active = playback.smartShuffle,
                     onClick = { onTap(); onToggleSmartShuffle() }
                 )
                 MoodyUtilityIcon(
@@ -741,7 +741,7 @@ private fun MoodyInlineLyricsCard(
     modifier: Modifier = Modifier
 ) {
     val activeIdx = remember(lyrics, positionMs) {
-        val idx = lyrics.indexOfLast { it.timestampMs <= positionMs }
+        val idx = lyrics.indexOfLast { it.timeMs <= positionMs }
         idx.coerceAtLeast(0)
     }
     val listState = rememberLazyListState()
@@ -792,7 +792,7 @@ private fun MoodyInlineLyricsCard(
                         lineHeight = if (isCurrent) 26.sp else 22.sp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSeekTo(line.timestampMs) }
+                            .clickable { onSeekTo(line.timeMs) }
                     )
                 }
             }

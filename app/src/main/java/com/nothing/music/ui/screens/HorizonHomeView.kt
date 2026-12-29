@@ -97,6 +97,7 @@ fun HorizonHomeView(
     val mostPlayed by vm.mostPlayed.collectAsStateWithLifecycle()
     val recentlyAdded by vm.recentlyAdded.collectAsStateWithLifecycle()
     val allSongs by vm.allSongs.collectAsStateWithLifecycle()
+    val songsById = remember(allSongs) { allSongs.associateBy { it.id } }
 
     var selectedTab by remember { mutableStateOf(HorizonTab.ALL) }
 
@@ -204,7 +205,7 @@ fun HorizonHomeView(
                             HorizonCircleIconBtn(
                                 icon = Icons.Rounded.Refresh,
                                 contentDescription = "Rescan",
-                                onClick = { vm.rescanLibrary() }
+                                onClick = { vm.scanLibrary() }
                             )
                             HorizonCircleIconBtn(
                                 icon = Icons.Rounded.Settings,
@@ -264,7 +265,7 @@ fun HorizonHomeView(
                                     .clip(CircleShape)
                                     .background(Color.Black.copy(alpha = 0.44f))
                                     .border(0.6.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                                    .clickable { vm.playSongs(mixes.first().songs, 0) }
+                                    .clickable { val ms = mixes.first().songIdsCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.let(songsById::get) }; if (ms.isNotEmpty()) vm.playSongs(ms, 0) }
                                     .padding(horizontal = 16.dp, vertical = 9.dp)
                             ) {
                                 Text(
@@ -530,7 +531,7 @@ fun HorizonHomeView(
                         eyebrow = "HAND-PICKED",
                         title = "Curated playlists",
                         actionLabel = "Show all ›",
-                        onAction = { vm.playSongs(mixes.first().songs, 0) }
+                        onAction = { val ms = mixes.first().songIdsCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.let(songsById::get) }; if (ms.isNotEmpty()) vm.playSongs(ms, 0) }
                     )
                     Spacer(Modifier.height(10.dp))
                     LazyRow(
@@ -538,11 +539,14 @@ fun HorizonHomeView(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         itemsIndexed(mixes, key = { idx, m -> "hmix_${idx}_${m.title}" }) { _, mix ->
-                            val leadSong = mix.songs.firstOrNull()
+                            val mixSongs = remember(mix.songIdsCsv, songsById) {
+                                mix.songIdsCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.let(songsById::get) }
+                            }
+                            val leadSong = mixSongs.firstOrNull()
                             Column(
                                 modifier = Modifier
                                     .width(164.dp)
-                                    .tactilePress { vm.playSongs(mix.songs, 0) }
+                                    .tactilePress { if (mixSongs.isNotEmpty()) vm.playSongs(mixSongs, 0) }
                             ) {
                                 MonochromeArtwork(
                                     albumId = leadSong?.albumId ?: 0L,
@@ -563,7 +567,7 @@ fun HorizonHomeView(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${mix.songs.size} tracks",
+                                    text = "${mixSongs.size} tracks",
                                     fontSize = 12.sp,
                                     color = Color.White.copy(alpha = 0.60f),
                                     maxLines = 1

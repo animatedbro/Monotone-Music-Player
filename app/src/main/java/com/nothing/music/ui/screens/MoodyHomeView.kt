@@ -101,7 +101,9 @@ fun MoodyHomeView(
     val recent by vm.recentlyPlayed.collectAsStateWithLifecycle()
     val mostPlayed by vm.mostPlayed.collectAsStateWithLifecycle()
     val recentlyAdded by vm.recentlyAdded.collectAsStateWithLifecycle()
+    val allSongs by vm.allSongs.collectAsStateWithLifecycle()
     val isScanning by vm.isScanning.collectAsStateWithLifecycle()
+    val songsById = remember(allSongs) { allSongs.associateBy { it.id } }
 
     var selectedFilter by remember { mutableStateOf(MoodyHomeFilter.ALL) }
 
@@ -214,7 +216,7 @@ fun MoodyHomeView(
                         MoodyTopIconChip(
                             icon = Icons.Rounded.Refresh,
                             contentDescription = if (isScanning) "Scanning" else "Rescan",
-                            onClick = { vm.rescanLibrary() }
+                            onClick = { vm.scanLibrary() }
                         )
                     }
                     item {
@@ -466,14 +468,17 @@ fun MoodyHomeView(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         itemsIndexed(mixes, key = { idx, m -> "mix_${idx}_${m.title}" }) { idx, mix ->
+                            val mixSongs = remember(mix.songIdsCsv, songsById) {
+                                mix.songIdsCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.let(songsById::get) }
+                            }
                             val pastel = MoodyCuratedPastels[idx % MoodyCuratedPastels.size]
-                            val artistLine = remember(mix.songs) {
-                                mix.songs.map { it.artist }.distinct().take(2).joinToString(" · ")
+                            val artistLine = remember(mixSongs) {
+                                mixSongs.map { it.artist }.distinct().take(2).joinToString(" · ")
                             }
                             Column(
                                 modifier = Modifier
                                     .width(178.dp)
-                                    .tactilePress { vm.playSongs(mix.songs, 0) }
+                                    .tactilePress { if (mixSongs.isNotEmpty()) vm.playSongs(mixSongs, 0) }
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -491,7 +496,7 @@ fun MoodyHomeView(
                                             .width(138.dp)
                                             .height(64.dp)
                                     ) {
-                                        mix.songs.take(3).forEachIndexed { cIdx, s ->
+                                        mixSongs.take(3).forEachIndexed { cIdx, s ->
                                             val circleSize = if (cIdx == 1) 62.dp else 46.dp
                                             val xOff = when (cIdx) {
                                                 0 -> 0.dp
@@ -525,7 +530,7 @@ fun MoodyHomeView(
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = artistLine.ifBlank { "${mix.songs.size} tracks" },
+                                    text = artistLine.ifBlank { "${mixSongs.size} tracks" },
                                     fontSize = 12.sp,
                                     color = Color.White.copy(alpha = 0.65f),
                                     maxLines = 1,
