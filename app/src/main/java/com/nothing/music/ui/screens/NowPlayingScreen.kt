@@ -194,9 +194,9 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL || (settings.nowPlayingStyle == NowPlayingStyle.GLASS && !isLandscapeNowPlaying)) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
+            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL || ((settings.nowPlayingStyle == NowPlayingStyle.GLASS || settings.nowPlayingStyle == NowPlayingStyle.MOODY || settings.nowPlayingStyle == NowPlayingStyle.MATERIAL) && !isLandscapeNowPlaying)) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
             .pointerInput(settings.nowPlayingStyle) {
-                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL && settings.nowPlayingStyle != NowPlayingStyle.GLASS) {
+                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL && settings.nowPlayingStyle != NowPlayingStyle.GLASS && settings.nowPlayingStyle != NowPlayingStyle.MOODY && settings.nowPlayingStyle != NowPlayingStyle.MATERIAL) {
                     detectVerticalDragGestures { _, dragAmount ->
                         if (dragAmount > 28f) onMinimize()
                     }
@@ -208,6 +208,8 @@ fun NowPlayingScreen(
         val isVinyl = settings.nowPlayingStyle == NowPlayingStyle.VINYL
         val isPixel = settings.nowPlayingStyle == NowPlayingStyle.PIXEL
         val isGlass = settings.nowPlayingStyle == NowPlayingStyle.GLASS
+        val isMoody = settings.nowPlayingStyle == NowPlayingStyle.MOODY
+        val isMaterial = settings.nowPlayingStyle == NowPlayingStyle.MATERIAL
         val currentSongId = song?.id ?: -1L
         val canvasVideoUri by remember(currentSongId) {
             vm.observeCanvasVideoUri(currentSongId)
@@ -268,6 +270,172 @@ fun NowPlayingScreen(
                                 text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
                                 onClick = { showMenu = false; showSmartInfo = true }
                             )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSleepDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("PLAYBACK SPEED", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSpeedDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showEq = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("STANDBY MODE", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; onOpenStandBy() }
+                        )
+                    }
+                }
+            )
+        } else if (isMaterial && !isLandscapeNowPlaying) {
+            MaterialNowPlayingView(
+                song = song,
+                playback = playback,
+                deezerArt = deezerArt,
+                topTone = topTone,
+                bottomTone = bottomTone,
+                grayscaleArtwork = settings.grayscaleArtwork,
+                reducedMotion = reducedMotion,
+                isLossless = isLossless,
+                canvasVideoUri = activeCanvasUri,
+                onTap = tap,
+                onMinimize = onMinimize,
+                onOpenLyrics = onOpenLyrics,
+                onOpenArtist = { song?.artist?.let(onOpenArtist) },
+                onOpenQueue = { showQueue = true },
+                onOpenAddToPlaylist = { showAddPlaylist = true },
+                onOpenMenu = { showMenu = true },
+                onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
+                onToggleNormalShuffle = { vm.toggleNormalShuffle() },
+                onPrevious = { vm.previous() },
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onNext = { vm.next() },
+                onCycleRepeat = { vm.cycleRepeatMode() },
+                onSeekTo = { vm.seekTo(it) },
+                menuContent = {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (song != null) {
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showAddPlaylist = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showTagEditor = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showSmartInfo = true }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                }
+                            )
+                            if (!canvasVideoUri.isNullOrBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                    onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                )
+                            }
+                        }
+                        DropdownMenuItem(
+                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSleepDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("PLAYBACK SPEED", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSpeedDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showEq = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("STANDBY MODE", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; onOpenStandBy() }
+                        )
+                    }
+                }
+            )
+        } else if (isMoody && !isLandscapeNowPlaying) {
+            val moodyLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
+            MoodyNowPlayingView(
+                song = song,
+                playback = playback,
+                deezerArt = deezerArt,
+                topTone = topTone,
+                bottomTone = bottomTone,
+                grayscaleArtwork = settings.grayscaleArtwork,
+                reducedMotion = reducedMotion,
+                lyrics = moodyLyrics,
+                canvasVideoUri = activeCanvasUri,
+                onTap = tap,
+                onMinimize = onMinimize,
+                onOpenLyrics = onOpenLyrics,
+                onOpenArtist = { song?.artist?.let(onOpenArtist) },
+                onOpenQueue = { showQueue = true },
+                onOpenAddToPlaylist = { showAddPlaylist = true },
+                onOpenMenu = { showMenu = true },
+                onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
+                onToggleNormalShuffle = { vm.toggleNormalShuffle() },
+                onToggleSmartShuffle = { vm.toggleSmartShuffle() },
+                onPrevious = { vm.previous() },
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onNext = { vm.next() },
+                onCycleRepeat = { vm.cycleRepeatMode() },
+                onSeekTo = { vm.seekTo(it) },
+                menuContent = {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (song != null) {
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showAddPlaylist = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showTagEditor = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showSmartInfo = true }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                }
+                            )
+                            if (!canvasVideoUri.isNullOrBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                    onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                )
+                            }
                         }
                         DropdownMenuItem(
                             text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
@@ -435,7 +603,7 @@ fun NowPlayingScreen(
                     }
                 }
             )
-        } else if ((isVinyl || isImmersive || isAmbient || isGlass) && isLandscapeNowPlaying) {
+        } else if ((isVinyl || isImmersive || isAmbient || isGlass || isMoody || isMaterial) && isLandscapeNowPlaying) {
             val ambLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
             val ambQualityBadge = remember(isLossless) { if (isLossless) "SQ" else null }
             AmbientLandscapeNowPlayingView(

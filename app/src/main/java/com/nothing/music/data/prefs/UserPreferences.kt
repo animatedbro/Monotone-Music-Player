@@ -18,10 +18,10 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
-enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT, VINYL, PIXEL, GLASS }
+enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT, VINYL, PIXEL, GLASS, MOODY, MATERIAL }
 enum class AlbumScreenStyle { DEFAULT, IMMERSIVE, AMBIENT }
 enum class LyricsStyle { DEFAULT, AMBIENT }
-enum class HomeScreenStyle { DEFAULT, IMMERSIVE }
+enum class HomeScreenStyle { DEFAULT, IMMERSIVE, MOODY, HORIZON }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class AutoMixLength { SHORT, AUTO, LONG }

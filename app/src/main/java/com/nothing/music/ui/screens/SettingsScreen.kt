@@ -863,7 +863,9 @@ fun SettingsScreen(
                 "Home Screen Style",
                 listOf(
                     "Default" to "Classic Monotone dot-matrix home",
-                    "Immersive" to "Full-bleed hero, Orbit grid & carousels"
+                    "Immersive" to "Full-bleed hero, Orbit grid & carousels",
+                    "Moody" to "Dark canvas, emerald pills & pastel mixes",
+                    "Horizon" to "Ice-blue hero, fanned cards & genre charts"
                 ),
                 settings.homeScreenStyle.ordinal,
                 { idx: Int -> vm.setHomeScreenStyle(HomeScreenStyle.entries[idx]) }
@@ -876,7 +878,9 @@ fun SettingsScreen(
                     "Ambient" to "Blurred color backdrop & clean controls",
                     "Vinyl" to "Spinning record, tonearm & sleeve animation",
                     "Pixel" to "Warm pastel tonal pills & wavy seekbar",
-                    "Glass" to "Frosted liquid glass & live volume slider"
+                    "Glass" to "Frosted liquid glass & live volume slider",
+                    "Moody" to "Adaptive dark gradient & green scrub accent",
+                    "Material" to "Expressive tonal morphing buttons & wavy bar"
                 ),
                 settings.nowPlayingStyle.ordinal,
                 { idx: Int -> vm.setNowPlayingStyle(NowPlayingStyle.entries[idx]) }
