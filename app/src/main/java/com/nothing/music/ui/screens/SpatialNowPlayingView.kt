@@ -99,11 +99,11 @@ import androidx.compose.ui.unit.sp
 import com.nothing.music.data.db.LyricsCacheEntity
 import com.nothing.music.data.db.SongEntity
 import com.nothing.music.data.lyrics.LrcParser
-import com.nothing.music.data.prefs.RepeatState
+import com.nothing.music.playback.RepeatState
 import com.nothing.music.playback.PlaybackUiState
 import com.nothing.music.ui.components.CanvasVideoBackground
 import com.nothing.music.ui.components.MonochromeArtwork
-import com.nothing.music.ui.components.tactilePress
+import com.nothing.music.ui.theme.tactilePress
 import com.nothing.music.ui.components.formatDuration
 import com.nothing.music.ui.theme.NothingRed
 import com.nothing.music.ui.theme.SpaceMonoFont
@@ -335,7 +335,7 @@ fun SpatialNowPlayingView(
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.18f))
-                        .tactilePress(pressedScale = 0.9f) { tap(); onMinimize() },
+                        .tactilePress(pressedScale = 0.9f) { onTap(); onMinimize() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -363,7 +363,7 @@ fun SpatialNowPlayingView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { tap(); onOpenLyrics() }
+                        .clickable { onTap(); onOpenLyrics() }
                         .padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -435,7 +435,7 @@ fun SpatialNowPlayingView(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable {
                             if (song != null && song.artist.isNotBlank()) {
-                                tap()
+                                onTap()
                                 onOpenArtist(song.artist)
                             }
                         }
@@ -443,7 +443,7 @@ fun SpatialNowPlayingView(
                 }
                 if (song != null) {
                     IconButton(
-                        onClick = { tap(); onToggleFavorite() },
+                        onClick = { onTap(); onToggleFavorite() },
                         modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
@@ -456,7 +456,7 @@ fun SpatialNowPlayingView(
                 }
                 Box {
                     IconButton(
-                        onClick = { tap(); onOpenMenu() },
+                        onClick = { onTap(); onOpenMenu() },
                         modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
@@ -516,7 +516,7 @@ fun SpatialNowPlayingView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = { tap(); onToggleNormalShuffle() },
+                    onClick = { onTap(); onToggleNormalShuffle() },
                     modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
@@ -539,7 +539,7 @@ fun SpatialNowPlayingView(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     IconButton(
-                        onClick = { tap(); onPrevious() },
+                        onClick = { onTap(); onPrevious() },
                         modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
@@ -556,7 +556,7 @@ fun SpatialNowPlayingView(
                             .size(58.dp)
                             .clip(CircleShape)
                             .background(pastelAccent)
-                            .tactilePress(pressedScale = 0.92f) { tap(); onTogglePlayPause() },
+                            .tactilePress(pressedScale = 0.92f) { onTap(); onTogglePlayPause() },
                         contentAlignment = Alignment.Center
                     ) {
                         if (showTrackLoadRing) {
@@ -580,7 +580,7 @@ fun SpatialNowPlayingView(
                     }
 
                     IconButton(
-                        onClick = { tap(); onNext() },
+                        onClick = { onTap(); onNext() },
                         modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
@@ -593,7 +593,7 @@ fun SpatialNowPlayingView(
                 }
 
                 IconButton(
-                    onClick = { tap(); onCycleRepeat() },
+                    onClick = { onTap(); onCycleRepeat() },
                     modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
@@ -635,7 +635,7 @@ fun SpatialNowPlayingView(
                                         else Color.Transparent
                                     )
                                     .clickable {
-                                        tap()
+                                        onTap()
                                         onJumpToQueueIndex(idx)
                                     }
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -709,7 +709,7 @@ fun SpatialNowPlayingView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = { tap(); onOpenLyrics() },
+                    onClick = { onTap(); onOpenLyrics() },
                     modifier = Modifier.size(42.dp)
                 ) {
                     Icon(
@@ -735,7 +735,7 @@ fun SpatialNowPlayingView(
                             RoundedCornerShape(15.dp)
                         )
                         .tactilePress(pressedScale = 0.92f) {
-                            tap()
+                            onTap()
                             if (hasRawCanvasVideo && !canvasVideoUri.isNullOrBlank()) {
                                 useVideoMode = !useVideoMode
                             } else {
@@ -754,7 +754,7 @@ fun SpatialNowPlayingView(
                 }
 
                 IconButton(
-                    onClick = { tap(); showInlineQueue = !showInlineQueue },
+                    onClick = { onTap(); showInlineQueue = !showInlineQueue },
                     modifier = Modifier.size(42.dp)
                 ) {
                     Icon(
