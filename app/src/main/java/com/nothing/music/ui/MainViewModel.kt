@@ -526,6 +526,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAutoPlay(v: Boolean) = viewModelScope.launch { c.preferences.setAutoPlayEnabled(v) }
     fun setSpatialAudio(v: Boolean) = viewModelScope.launch { c.preferences.setSpatialAudioEnabled(v); c.playerController.refreshAudioFx() }
     fun setShowPronunciation(v: Boolean) = viewModelScope.launch { c.preferences.setShowPronunciation(v) }
+    fun setShowTranslation(v: Boolean) = viewModelScope.launch { c.preferences.setShowTranslation(v) }
     fun setShowCanvasVisuals(v: Boolean) = viewModelScope.launch { c.preferences.setShowCanvasVisuals(v) }
     fun setCanvasEnabled(v: Boolean) = viewModelScope.launch { c.preferences.setCanvasEnabled(v) }
     fun observeCanvasVideoUri(songId: Long) = canvasRepo.observeVideoUri(songId)

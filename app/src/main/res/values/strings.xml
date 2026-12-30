@@ -79,7 +79,7 @@
     <string name="widget_wrapped_countdown_desc">Days remaining until December 2 unlock.</string>
     <!-- Local Canvas Video Loops -->
     <string name="canvas_toggle_title">CANVAS VIDEO LOOPS</string>
-    <string name="canvas_toggle_summary">Loop local .mp4/.webm videos in Immersive and Ambient player styles.</string>
+    <string name="canvas_toggle_summary">Loop local .mp4/.webm videos in Immersive, Glass, Moody, and Spatial player styles.</string>
     <string name="canvas_folder_title">CANVAS FOLDER</string>
     <string name="canvas_folder_unset">Not selected — tap to choose folder</string>
     <string name="canvas_rescan">RESCAN</string>

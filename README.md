@@ -13,13 +13,13 @@
 
   * **Home Screen:** Choose **DEFAULT** or **IMMERSIVE** (full-bleed blurred hero backdrop, adaptive pastel accent, overlapping circular mini-artworks, scalloped 10-lobe Starburst Play/Pause button, collapsing top bar, **Your orbit** 3×3 pager, **Discover for you**, **Curated mixes**, **Your daily discover**, **Quick picks**, and **Recently added**).
 
-  * **Now Playing (6 Styles):** Choose **DEFAULT**, **IMMERSIVE**, **AMBIENT**, **VINYL**, **PIXEL** (warm adaptive pastel palette, breathing artwork, `SQ` lossless badge, expressive wavy seekbar, and 5-action segmented pill dock with **Loop / Repeat**), or **GLASS** (Liquid Glass-inspired blurred backdrop, spring-breathing floating artwork, frosted glass Favorite & More pills, expanding glass seekbar, live hardware-synced media volume slider, and minimal bottom dock).
+  * **Now Playing (8 Styles):** Choose **DEFAULT**, **IMMERSIVE**, **VINYL**, **PIXEL** (warm adaptive pastel palette, breathing artwork, `SQ` lossless badge, expressive wavy seekbar, and 5-action segmented pill dock with **Loop / Repeat**), or **GLASS** (Liquid Glass-inspired blurred backdrop, spring-breathing floating artwork, frosted glass Favorite & More pills, expanding glass seekbar, live hardware-synced media volume slider, and minimal bottom dock).
 
   * **Album Screen:** Choose **DEFAULT**, **IMMERSIVE**, or **AMBIENT** (full-bleed parallax cover, HSV-balanced velvety album-toned backdrop, crisp dark-scrim back button, morphing scroll header with mini cover pill, album summary blurb, rounded-square **Favorite / Play-Pause / Shuffle** cluster, and capsule highlight with equalizer icon on the active track).
 
   * **Lyrics Screen:** Choose **DEFAULT** or **AMBIENT** (left-aligned synced lyrics on an album-colored gradient, wavy **`DottedSeekBar`**, pronunciation toggle, and floating transport icons).
 
-* **Dedicated Landscape 2-Column Mode:** Rotating to horizontal mode on **Pixel**, **Immersive**, **Ambient**, **Vinyl**, or **Glass** switches to an unclipped 2-column layout with wavy seekbar, `SQ` badge, optional Canvas video loop (disabled for Vinyl), and inline auto-scrolling synced lyrics crossfade.
+* **Dedicated Landscape 2-Column Mode:** Rotating to horizontal mode on **Pixel**, **Immersive**, **Vinyl**, **Glass**, **Moody**, **Material**, or **Spatial** switches to an unclipped 2-column layout with wavy seekbar, `SQ` badge, optional Canvas video loop (disabled for Vinyl), and inline auto-scrolling synced lyrics crossfade.
 
 * **Grouped Settings Hub:** Live `Search settings` pill bar, rounded grouped cards (**Look and feel**, **Listening**, **Library and content**, **System**) with tinted icons, smooth slide + fade section transitions, predictive back navigation, and a 2-column **Studios** launcher (**Widget Studio** & **Canvas Loops**).
 
@@ -33,7 +33,7 @@
 
 ### 🎬 Local Canvas Video Loops
 
-* **Per-Track Looping Video Backgrounds:** Attach, replace, or remove local `.mp4` / `.webm` Canvas video loops right from the overflow menu in **Immersive**, **Ambient**, and **Glass** Now Playing styles (both portrait and landscape).
+* **Per-Track Looping Video Backgrounds:** Attach, replace, or remove local `.mp4` / `.webm` Canvas video loops right from the overflow menu in **Immersive**, **Glass**, **Moody**, and **Spatial** Now Playing styles (both portrait and landscape).
 * **Tuned Readability:** Canvas loops play full-bleed behind the controls with adaptive vertical gradient scrims; in **Glass** mode, the square floating artwork hides automatically while a video loop is active.
 * **Canvas Loops Studio:** Manage attached track loops centrally from **Settings → Studios → Canvas Loops**.
 

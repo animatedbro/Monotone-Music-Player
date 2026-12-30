@@ -18,10 +18,10 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "dot_audio_prefs")
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
-enum class NowPlayingStyle { DEFAULT, IMMERSIVE, AMBIENT, VINYL, PIXEL, GLASS, MOODY, MATERIAL }
+enum class NowPlayingStyle { DEFAULT, IMMERSIVE, VINYL, PIXEL, GLASS, MOODY, MATERIAL, SPATIAL }
 enum class AlbumScreenStyle { DEFAULT, IMMERSIVE, AMBIENT }
 enum class LyricsStyle { DEFAULT, AMBIENT }
-enum class HomeScreenStyle { DEFAULT, IMMERSIVE, MOODY, HORIZON }
+enum class HomeScreenStyle { DEFAULT, IMMERSIVE, MOODY }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class AutoMixLength { SHORT, AUTO, LONG }
@@ -56,6 +56,7 @@ data class AppSettings(
     val autoFetchLyrics: Boolean = false,
     val lyricsFontSizeSp: Float = 24f,
     val showPronunciation: Boolean = false,
+    val showTranslation: Boolean = false,
     val showCanvasVisuals: Boolean = true,
     val canvasEnabled: Boolean = false,
     val canvasFolderUri: String? = null,
@@ -110,6 +111,7 @@ class UserPreferences(private val context: Context) {
         val AUTO_FETCH_LYRICS = booleanPreferencesKey("auto_fetch_lyrics")
         val LYRICS_FONT_SIZE = floatPreferencesKey("lyrics_font_size")
         val SHOW_PRONUNCIATION = booleanPreferencesKey("show_pronunciation")
+        val SHOW_TRANSLATION = booleanPreferencesKey("show_translation")
         val SHOW_CANVAS_VISUALS = booleanPreferencesKey("show_canvas_visuals")
         val CANVAS_ENABLED = booleanPreferencesKey("canvas_enabled")
         val CANVAS_FOLDER_URI = stringPreferencesKey("canvas_folder_uri")
@@ -173,6 +175,7 @@ class UserPreferences(private val context: Context) {
             autoFetchLyrics = prefs[Keys.AUTO_FETCH_LYRICS] ?: false,
             lyricsFontSizeSp = prefs[Keys.LYRICS_FONT_SIZE] ?: 24f,
             showPronunciation = prefs[Keys.SHOW_PRONUNCIATION] ?: false,
+            showTranslation = prefs[Keys.SHOW_TRANSLATION] ?: false,
             showCanvasVisuals = prefs[Keys.SHOW_CANVAS_VISUALS] ?: true,
             canvasEnabled = prefs[Keys.CANVAS_ENABLED] ?: false,
             canvasFolderUri = prefs[Keys.CANVAS_FOLDER_URI],
@@ -238,6 +241,7 @@ class UserPreferences(private val context: Context) {
     suspend fun setAutoFetchLyrics(v: Boolean) { context.dataStore.edit { it[Keys.AUTO_FETCH_LYRICS] = v } }
     suspend fun setLyricsFontSizeSp(s: Float) { context.dataStore.edit { it[Keys.LYRICS_FONT_SIZE] = s } }
     suspend fun setShowPronunciation(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_PRONUNCIATION] = v } }
+    suspend fun setShowTranslation(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_TRANSLATION] = v } }
     suspend fun setShowCanvasVisuals(v: Boolean) { context.dataStore.edit { it[Keys.SHOW_CANVAS_VISUALS] = v } }
     suspend fun setCanvasEnabled(v: Boolean) { context.dataStore.edit { it[Keys.CANVAS_ENABLED] = v } }
     suspend fun setCanvasFolderUri(uri: String?) {

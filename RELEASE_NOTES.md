@@ -1,8 +1,8 @@
 ## What's Changed
 
 ### Added
+- **Spatial Now Playing Style**: Full-bleed edge-to-edge artwork/Canvas video fading into an adaptive tonal gradient, single-line synced lyric preview above a marquee title, shimmering sparkle seekbar, centered translucent pill transport with adaptive pastel Play/Pause & loading ring, **Cover / Video** toggle pill, and an expandable inline queue drawer.
 - **New "Material" Now Playing Screen Style** (`MaterialNowPlayingView`): Dynamic warm Material 3 Expressive tonal palette, rounded `28.dp` artwork, animated wavy seekbar with centered audio spec pill, shape-morphing 3-button transport row (**Circle Prev · Morphing Play/Pause · Circle Next**), and 6-button rounded-square Monotone dock with inverted active pills.
-- **New "Horizon" Home Screen Style** (`HorizonHomeView`): Ice-blue (`#8ED5F7`) accent on a deep midnight canvas, full-bleed `MY SOUNDTRACK` hero with rounded-square Play button, `All | Mood` pill switch, 4-row `Your orbit` pager, fanned-card **Discover for you**, **Curated playlists**, **Your daily discover**, and numbered `01 / 02 / 03` **Genre hits** gradient cards.
 - **New "Moody" Home Screen Style** (`MoodyHomeView`): Pure black canvas with emerald filter pills, crisp white **My soundtrack** card, **Discover for you** card, **Your orbit** carousel with green playing equalizer badge, pastel **Curated playlists** cards, 4-row **Quick picks** pager, and **New albums & singles** carousel.
 - **New "Moody" Now Playing Screen Style** (`MoodyNowPlayingView`): Adaptive deep plum/midnight gradient, centered **Music | Lyrics** toggle pill with inline synced lyrics, crisp square artwork with optional Canvas video loops, signature emerald-green (`#1ED760`) active scrubbing & Shuffle/Repeat dots, white circular Play/Pause button, clean 4-icon utility dock, and landscape 2-column support.
 - **Live Beta Changelog Viewer**: The **BETA** tab now pulls real per-version release notes directly from GitHub Releases with expandable cards, an `INSTALLED` badge on your active build, a refresh button, and an offline fallback.
@@ -19,11 +19,17 @@
 - **GitHub README**: Refreshed `README.md` to document all current styles, studios, and features.
 
 ### Fixed
+- **Lyrics English Translation**: Fixed the Translate (`文A`) button in Lyrics to actually translate non-English lyrics into English directly beneath each line (for both synced and plain lyrics across Ambient and Default styles) using a cached batched translator, instead of showing mixed romanization/pinyin.
 - **Empty Release Notes in Beta Tab**: Fixed CI workflow publishing blank release bodies and improved current-version note fallback.
 - **Clipped Style Labels in Settings**: Eliminated truncated pills (such as `IMMERS...`) inside **Settings → Screen Styles**.
-- **Landscape Canvas Video Menus**: Added **Attach / Replace / Remove Canvas Video** options to the shared landscape menu for `Immersive`, `Ambient`, and `Glass`.
+- **Landscape Canvas Video Menus**: Added **Attach / Replace / Remove Canvas Video** options to the shared landscape menu for `Immersive`, `Glass`, `Moody`, and `Spatial`.
 - **Google Fonts CI Flakes**: Added automatic curl retries in GitHub Actions to avoid transient HTTP 503 build failures.
 
 ### Removed
+- **Ambient Now Playing Style**: Removed the `Ambient` option from Now Playing Styles (Album and Lyrics Ambient styles remain unchanged).
+- **"Horizon" Home Screen Style**: Removed from the app, preferences, and Settings (`HomeScreenStyle` now contains `DEFAULT`, `IMMERSIVE`, and `MOODY`).
 - **Experimental "Atlus" Now Playing Style**: Completely removed from the app, enums, and Settings.
 - **Hardcoded Legacy Beta Changelog**: Replaced the static `v2.1.0-beta` / Lumiv changelog entries with the live GitHub Releases feed.
+
+### Changed
+- **Material Now Playing Style**: Disabled Canvas video playback and removed Canvas video menu options (matching **Pixel** and **Vinyl** styles).

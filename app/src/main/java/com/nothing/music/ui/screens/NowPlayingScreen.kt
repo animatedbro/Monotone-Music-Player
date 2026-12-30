@@ -195,9 +195,9 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL || ((settings.nowPlayingStyle == NowPlayingStyle.GLASS || settings.nowPlayingStyle == NowPlayingStyle.MOODY || settings.nowPlayingStyle == NowPlayingStyle.MATERIAL) && !isLandscapeNowPlaying)) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
+            .background(if ((settings.nowPlayingStyle == NowPlayingStyle.VINYL && !isLandscapeNowPlaying) || settings.nowPlayingStyle == NowPlayingStyle.PIXEL || ((settings.nowPlayingStyle == NowPlayingStyle.GLASS || settings.nowPlayingStyle == NowPlayingStyle.MOODY || settings.nowPlayingStyle == NowPlayingStyle.MATERIAL || settings.nowPlayingStyle == NowPlayingStyle.SPATIAL) && !isLandscapeNowPlaying)) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(topTone, bottomTone, Color.Black)))
             .pointerInput(settings.nowPlayingStyle) {
-                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL && settings.nowPlayingStyle != NowPlayingStyle.GLASS && settings.nowPlayingStyle != NowPlayingStyle.MOODY && settings.nowPlayingStyle != NowPlayingStyle.MATERIAL) {
+                if (settings.nowPlayingStyle != NowPlayingStyle.VINYL && settings.nowPlayingStyle != NowPlayingStyle.PIXEL && settings.nowPlayingStyle != NowPlayingStyle.GLASS && settings.nowPlayingStyle != NowPlayingStyle.MOODY && settings.nowPlayingStyle != NowPlayingStyle.MATERIAL && settings.nowPlayingStyle != NowPlayingStyle.SPATIAL) {
                     detectVerticalDragGestures { _, dragAmount ->
                         if (dragAmount > 28f) onMinimize()
                     }
@@ -205,12 +205,12 @@ fun NowPlayingScreen(
             }
     ) {
         val isImmersive = settings.nowPlayingStyle == NowPlayingStyle.IMMERSIVE
-        val isAmbient = settings.nowPlayingStyle == NowPlayingStyle.AMBIENT
         val isVinyl = settings.nowPlayingStyle == NowPlayingStyle.VINYL
         val isPixel = settings.nowPlayingStyle == NowPlayingStyle.PIXEL
         val isGlass = settings.nowPlayingStyle == NowPlayingStyle.GLASS
         val isMoody = settings.nowPlayingStyle == NowPlayingStyle.MOODY
         val isMaterial = settings.nowPlayingStyle == NowPlayingStyle.MATERIAL
+        val isSpatial = settings.nowPlayingStyle == NowPlayingStyle.SPATIAL
         val currentSongId = song?.id ?: -1L
         val canvasVideoUri by remember(currentSongId) {
             vm.observeCanvasVideoUri(currentSongId)
@@ -301,7 +301,7 @@ fun NowPlayingScreen(
                 grayscaleArtwork = settings.grayscaleArtwork,
                 reducedMotion = reducedMotion,
                 isLossless = isLossless,
-                canvasVideoUri = activeCanvasUri,
+                canvasVideoUri = null,
                 onTap = tap,
                 onMinimize = onMinimize,
                 onOpenLyrics = onOpenLyrics,
@@ -334,25 +334,6 @@ fun NowPlayingScreen(
                                 text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
                                 onClick = { showMenu = false; showSmartInfo = true }
                             )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
-                                        fontFamily = SpaceMonoFont,
-                                        fontSize = 11.sp
-                                    )
-                                },
-                                onClick = {
-                                    showMenu = false
-                                    canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
-                                }
-                            )
-                            if (!canvasVideoUri.isNullOrBlank()) {
-                                DropdownMenuItem(
-                                    text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
-                                    onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
-                                )
-                            }
                         }
                         DropdownMenuItem(
                             text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
@@ -607,7 +588,105 @@ fun NowPlayingScreen(
                     }
                 }
             )
-        } else if ((isVinyl || isImmersive || isAmbient || isGlass || isMoody || isMaterial) && isLandscapeNowPlaying) {
+        } else if (isSpatial && !isLandscapeNowPlaying) {
+            val spatialLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
+            SpatialNowPlayingView(
+                song = song,
+                playback = playback,
+                deezerArt = deezerArt,
+                topTone = topTone,
+                bottomTone = bottomTone,
+                grayscaleArtwork = settings.grayscaleArtwork,
+                reducedMotion = reducedMotion,
+                canvasVideoUri = activeCanvasUri,
+                hasRawCanvasVideo = !canvasVideoUri.isNullOrBlank(),
+                lyrics = spatialLyrics,
+                onTap = tap,
+                onMinimize = onMinimize,
+                onOpenLyrics = onOpenLyrics,
+                onOpenArtist = { onOpenArtist(it) },
+                onAttachCanvasVideo = {
+                    canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                },
+                onToggleFavorite = { song?.let { vm.toggleFavorite(it) } },
+                onToggleNormalShuffle = { vm.toggleNormalShuffle() },
+                onCycleRepeat = { vm.cycleRepeatMode() },
+                onPrevious = { vm.previous() },
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onNext = { vm.next() },
+                onSeekTo = { vm.seekTo(it) },
+                onJumpToQueueIndex = { vm.jumpToQueueIndex(it) },
+                onOpenMenu = { showMenu = true },
+                menuContent = {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (song != null) {
+                            DropdownMenuItem(
+                                text = { Text("START STATION", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; vm.startStation(song) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("PIN SONG", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; vm.pinItem("SONG:${song.id}", "SONG", song.id, song.title, song.artist, song.albumId) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showAddPlaylist = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showTagEditor = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                                onClick = { showMenu = false; showSmartInfo = true }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
+                                }
+                            )
+                            if (!canvasVideoUri.isNullOrBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
+                                    onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
+                                )
+                            }
+                        }
+                        DropdownMenuItem(
+                            text = { Text("A-B LOOP (${if (playback.abLoopEndMs != null) "ACTIVE" else if (playback.abLoopStartMs != null) "SET B" else "OFF"})", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; vm.toggleAbLoop() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSleepDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("PLAYBACK SPEED", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showSpeedDialog = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; showEq = true }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("STANDBY MODE", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
+                            onClick = { showMenu = false; onOpenStandBy() }
+                        )
+                    }
+                }
+            )
+        } else if ((isVinyl || isImmersive || isGlass || isMoody || isMaterial || isSpatial) && isLandscapeNowPlaying) {
             val ambLyrics by vm.currentLyrics.collectAsStateWithLifecycle()
             val ambQualityBadge = remember(isLossless) { if (isLossless) "SQ" else null }
             AmbientLandscapeNowPlayingView(
@@ -618,7 +697,7 @@ fun NowPlayingScreen(
                 bottomTone = bottomTone,
                 grayscaleArtwork = settings.grayscaleArtwork,
                 reducedMotion = reducedMotion,
-                canvasVideoUri = if (isVinyl) null else activeCanvasUri,
+                canvasVideoUri = if (isVinyl || isMaterial) null else activeCanvasUri,
                 lyrics = ambLyrics,
                 qualityBadge = ambQualityBadge,
                 onTap = tap,
@@ -651,7 +730,7 @@ fun NowPlayingScreen(
                                 text = { Text("SMART INFO", fontFamily = SpaceMonoFont, fontSize = 11.sp) },
                                 onClick = { showMenu = false; showSmartInfo = true }
                             )
-                            if (!isVinyl) {
+                            if (!isVinyl && !isMaterial) {
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -692,346 +771,6 @@ fun NowPlayingScreen(
                     }
                 }
             )
-        } else if (isAmbient) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(if (!activeCanvasUri.isNullOrBlank()) 1f else 0.68f)
-                    .align(Alignment.TopCenter)
-                    .clipToBounds()
-            ) {
-                with(sharedTransitionScope) {
-                    MonochromeArtwork(
-                        albumId = song?.albumId ?: 0L,
-                        customUri = deezerArt,
-                        grayscale = settings.grayscaleArtwork,
-                        seed = (song?.id ?: 0L).toInt(),
-                        cornerRadius = 0.dp,
-                        modifier = Modifier
-                            .sharedElement(
-                                sharedContentState = rememberSharedContentState(key = "artwork"),
-                                animatedVisibilityScope = animatedVisibilityScope
-                            )
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = coverScale
-                                scaleY = coverScale
-                            }
-                    )
-                }
-                if (!activeCanvasUri.isNullOrBlank()) {
-                    CanvasVideoBackground(
-                        videoUri = activeCanvasUri,
-                        isPlaying = playback.isPlaying,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = coverScale
-                                scaleY = coverScale
-                            }
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            if (!activeCanvasUri.isNullOrBlank()) {
-                                Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.35f),
-                                    0.15f to Color.Transparent,
-                                    0.52f to Color.Transparent,
-                                    0.78f to Color.Black.copy(alpha = 0.42f),
-                                    1.0f to Color.Black.copy(alpha = 0.70f)
-                                )
-                            } else {
-                                Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.35f),
-                                    0.16f to Color.Transparent,
-                                    0.48f to Color.Transparent,
-                                    0.78f to topTone.copy(alpha = 0.85f),
-                                    1.0f to bottomTone
-                                )
-                            }
-                        )
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Top Bar: circular frosted Minimize (left) + StandBy & Cast (right)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.32f))
-                            .tactilePress(pressedScale = 0.9f) { tap(); onMinimize() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Minimize", tint = Color.White, modifier = Modifier.size(22.dp))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.32f))
-                                .tactilePress(pressedScale = 0.9f) { tap(); onOpenStandBy() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Bedtime, contentDescription = "StandBy Mode", tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.32f))
-                                .tactilePress(pressedScale = 0.9f) {
-                                    tap()
-                                    runCatching { context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)) }
-                                        .onFailure { vm.showMessage("CAST UNAVAILABLE") }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Cast, contentDescription = "Audio Output / Cast", tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                // Title / Artist + Circular Frosted Favorite & Menu buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = song?.title ?: "NO TRACK SELECTED",
-                            fontFamily = SpaceMonoFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = song?.artist ?: "—",
-                            fontFamily = SpaceMonoFont,
-                            fontSize = 14.sp,
-                            color = Color.White.copy(alpha = 0.72f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                if (song != null && song.artist.isNotBlank()) {
-                                    tap()
-                                    onOpenArtist(song.artist)
-                                }
-                            }
-                        )
-                    }
-                    if (song != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .tactilePress(pressedScale = 0.88f) { tap(); vm.toggleFavorite(song) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (song.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = "Favorite",
-                                tint = if (song.isFavorite) NothingRed else Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .tactilePress(pressedScale = 0.88f) { tap(); showMenu = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            modifier = Modifier.background(Color(0xFF141414)).border(1.dp, Color(0xFF333333))
-                        ) {
-                            if (song != null) {
-                                DropdownMenuItem(
-                                    text = { Text("START STATION", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                    onClick = { showMenu = false; vm.startStation(song) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("PIN SONG", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                    onClick = { showMenu = false; vm.pinItem("SONG:${song.id}", "SONG", song.id, song.title, song.artist, song.albumId) }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (canvasVideoUri.isNullOrBlank()) "ATTACH CANVAS VIDEO" else "REPLACE CANVAS VIDEO",
-                                            fontFamily = SpaceMonoFont,
-                                            fontSize = 11.sp,
-                                            color = Color.White
-                                        )
-                                    },
-                                    onClick = {
-                                        showMenu = false
-                                        canvasPickerLauncher.launch(arrayOf("video/mp4", "video/webm"))
-                                    }
-                                )
-                                if (!canvasVideoUri.isNullOrBlank()) {
-                                    DropdownMenuItem(
-                                        text = { Text("REMOVE CANVAS VIDEO", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = NothingRed) },
-                                        onClick = { showMenu = false; vm.removeCanvasVideo(song.id) }
-                                    )
-                                }
-                            }
-                            DropdownMenuItem(
-                                text = { Text("A-B LOOP (${if (playback.abLoopEndMs != null) "ACTIVE" else if (playback.abLoopStartMs != null) "SET B" else "OFF"})", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                onClick = { showMenu = false; vm.toggleAbLoop() }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("SPEED (${playback.playbackSpeed}x)", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                onClick = { showMenu = false; showSpeedDialog = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("SLEEP TIMER", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                onClick = { showMenu = false; showSleepDialog = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("EQUALIZER", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                onClick = { showMenu = false; showEq = true }
-                            )
-                            if (song != null) {
-                                DropdownMenuItem(
-                                    text = { Text("ADD TO PLAYLIST", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                    onClick = { showMenu = false; showAddPlaylist = true }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("EDIT TAGS", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White) },
-                                    onClick = { showMenu = false; showTagEditor = true }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-
-                // Sleek Progress Slider
-                Slider(
-                    value = if (playback.durationMs > 0L) (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
-                    onValueChange = { frac -> vm.seekTo((frac * playback.durationMs).toLong()) },
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.Transparent,
-                        activeTrackColor = Color.White.copy(alpha = 0.90f),
-                        inactiveTrackColor = Color.White.copy(alpha = 0.24f)
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(18.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(formatDuration(playback.positionMs), fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
-                    val badgeText = when {
-                        playback.isAutoMixing -> "AUTOMIX"
-                        isLossless -> "LOSSLESS"
-                        settings.spatialAudioEnabled -> if (playback.isSpatialAudioHardwareSupported) "SPATIAL // ATMOS" else "SPATIAL"
-                        else -> ""
-                    }
-                    if (badgeText.isNotEmpty()) {
-                        Text(badgeText, fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color.White.copy(alpha = 0.65f))
-                    }
-                    val rem = (playback.durationMs - playback.positionMs).coerceAtLeast(0L)
-                    Text("-${formatDuration(rem)}", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
-                }
-
-                Spacer(Modifier.height(22.dp))
-
-                // Floating Transport Controls (NO circular fill behind Play/Pause)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { tap(); vm.toggleNormalShuffle() }) {
-                        Icon(
-                            Icons.Default.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (playback.normalShuffle) Color.White else Color.White.copy(alpha = 0.5f),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    IconButton(onClick = { tap(); vm.previous() }, modifier = Modifier.size(52.dp)) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(38.dp))
-                    }
-                    IconButton(onClick = { tap(); vm.togglePlayPause() }, modifier = Modifier.size(64.dp)) {
-                        Icon(
-                            imageVector = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
-                            tint = Color.White,
-                            modifier = Modifier.size(50.dp)
-                        )
-                    }
-                    IconButton(onClick = { tap(); vm.next() }, modifier = Modifier.size(52.dp)) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.size(38.dp))
-                    }
-                    IconButton(onClick = { tap(); vm.cycleRepeatMode() }) {
-                        Icon(
-                            imageVector = if (playback.repeatState == RepeatState.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                            contentDescription = "Repeat",
-                            tint = if (playback.repeatState == RepeatState.OFF) Color.White.copy(alpha = 0.5f) else Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                // Clean Bottom Icon Bar (ONLY existing Monotone actions: Lyrics, Queue, Smart Shuffle)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { tap(); onOpenLyrics() }) {
-                        Icon(Icons.Default.FormatQuote, contentDescription = "Lyrics", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(24.dp))
-                    }
-                    IconButton(onClick = { tap(); showQueue = true }) {
-                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(24.dp))
-                    }
-                    IconButton(onClick = { tap(); vm.toggleSmartShuffle() }) {
-                        Icon(
-                            Icons.Default.AutoAwesome,
-                            contentDescription = "Smart Shuffle",
-                            tint = if (playback.smartShuffle) Color.White else Color.White.copy(alpha = 0.6f),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
         } else {
         if (isImmersive) {
             Box(

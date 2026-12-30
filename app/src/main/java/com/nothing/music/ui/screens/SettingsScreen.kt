@@ -132,7 +132,7 @@ private enum class SettingsSection(
         subtitle = "Home, now playing, album & lyrics",
         icon = Icons.Rounded.Style,
         tint = Color(0xFFE57A9E),
-        keywords = "styles screen home screen default immersive now playing ambient vinyl pixel glass liquid apple album lyrics layout"
+        keywords = "styles screen home screen default immersive now playing spatial vinyl pixel glass liquid apple moody material album lyrics layout"
     ),
     AUDIO(
         title = "Player & Audio",
@@ -532,6 +532,7 @@ fun SettingsScreen(
                                         SubSectionLabel("LYRICS")
                                         Spacer(Modifier.height(4.dp))
                                         ToggleRow("AUTO-FETCH LRCLIB LYRICS", settings.autoFetchLyrics) { vm.setAutoFetchLyrics(it) }
+                                        ToggleRow("SHOW ENGLISH TRANSLATION", settings.showTranslation) { vm.setShowTranslation(it) }
                                         ToggleRow("SHOW PRONUNCIATION (ROMANIZE)", settings.showPronunciation) { vm.setShowPronunciation(it) }
                                         Spacer(Modifier.height(6.dp))
                                         Text("LYRICS TEXT SIZE: ${settings.lyricsFontSizeSp.toInt()}SP", fontFamily = SpaceMonoFont, fontSize = 11.sp, color = colors.textPrimary)
@@ -600,7 +601,7 @@ fun SettingsScreen(
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Text(
-                                            "LOCAL .MP4 / .WEBM LOOPS PLAY BEHIND IMMERSIVE & AMBIENT NOW PLAYING SCREENS.",
+                                            "LOCAL .MP4 / .WEBM LOOPS PLAY BEHIND IMMERSIVE, GLASS, MOODY & SPATIAL NOW PLAYING SCREENS.",
                                             fontFamily = SpaceMonoFont,
                                             fontSize = 9.sp,
                                             color = colors.textSecondary,
@@ -864,8 +865,7 @@ fun SettingsScreen(
                 listOf(
                     "Default" to "Classic Monotone dot-matrix home",
                     "Immersive" to "Full-bleed hero, Orbit grid & carousels",
-                    "Moody" to "Dark canvas, emerald pills & pastel mixes",
-                    "Horizon" to "Ice-blue hero, fanned cards & genre charts"
+                    "Moody" to "Dark canvas, emerald pills & pastel mixes"
                 ),
                 settings.homeScreenStyle.ordinal,
                 { idx: Int -> vm.setHomeScreenStyle(HomeScreenStyle.entries[idx]) }
@@ -875,12 +875,12 @@ fun SettingsScreen(
                 listOf(
                     "Default" to "Classic monochrome card player",
                     "Immersive" to "Full-bleed art & optional Canvas video",
-                    "Ambient" to "Blurred color backdrop & clean controls",
                     "Vinyl" to "Spinning record, tonearm & sleeve animation",
                     "Pixel" to "Warm pastel tonal pills & wavy seekbar",
                     "Glass" to "Frosted liquid glass & live volume slider",
                     "Moody" to "Adaptive dark gradient & green scrub accent",
-                    "Material" to "Expressive tonal morphing buttons & wavy bar"
+                    "Material" to "Expressive tonal morphing buttons & wavy bar",
+                    "Spatial" to "Full-bleed canvas, sparkle bar & inline queue"
                 ),
                 settings.nowPlayingStyle.ordinal,
                 { idx: Int -> vm.setNowPlayingStyle(NowPlayingStyle.entries[idx]) }

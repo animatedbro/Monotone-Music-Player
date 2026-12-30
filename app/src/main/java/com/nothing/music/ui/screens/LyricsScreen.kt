@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nothing.music.data.lyrics.LrcLibResponse
 import com.nothing.music.data.lyrics.LrcParser
+import com.nothing.music.domain.LyricsTranslator
 import com.nothing.music.domain.PronunciationHelper
 import com.nothing.music.ui.MainViewModel
 import com.nothing.music.ui.components.CanvasLoopVisual
@@ -136,6 +138,30 @@ fun LyricsScreen(
     var showStudio by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showEditOptionsDialog by remember { mutableStateOf(false) }
+    var translations by remember(song?.id, lyricsEntity?.syncedLrc, lyricsEntity?.plainLyrics) {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+    var translating by remember { mutableStateOf(false) }
+
+    LaunchedEffect(settings.showTranslation, song?.id, lyricsEntity?.syncedLrc, lyricsEntity?.plainLyrics) {
+        if (!settings.showTranslation) {
+            translating = false
+            return@LaunchedEffect
+        }
+        val sourceLines = if (syncedLines.isNotEmpty()) {
+            syncedLines.map { it.text }
+        } else {
+            (lyricsEntity?.plainLyrics ?: "").lines()
+        }
+        if (sourceLines.none { it.isNotBlank() }) return@LaunchedEffect
+        translating = true
+        val translated = LyricsTranslator.translateLinesToEnglish(sourceLines)
+        translations = translated
+        translating = false
+        if (translated.isEmpty() && sourceLines.any { ln -> ln.any { ch -> ch.code > 127 } }) {
+            vm.showMessage("TRANSLATION UNAVAILABLE (CHECK INTERNET)")
+        }
+    }
     val scope = rememberCoroutineScope()
 
     val userScrollDetector = remember {
@@ -280,6 +306,7 @@ fun LyricsScreen(
                                         label = "ambLyricScale"
                                     )
                                     val sizeSp = settings.lyricsFontSizeSp
+                                    val translatedLine = if (settings.showTranslation) translations[line.text.trim()] else null
                                     val roman = remember(line.text, settings.showPronunciation) {
                                         if (settings.showPronunciation) PronunciationHelper.romanize(line.text) else null
                                     }
@@ -311,7 +338,17 @@ fun LyricsScreen(
                                                 text = roman,
                                                 fontFamily = SpaceMonoFont,
                                                 fontSize = (sizeSp * 0.52f).coerceAtLeast(11f).sp,
-                                                color = Color.White.copy(alpha = 0.78f)
+                                                color = Color.White.copy(alpha = 0.70f)
+                                            )
+                                        }
+                                        if (translatedLine != null) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = translatedLine,
+                                                fontFamily = SpaceMonoFont,
+                                                fontSize = (sizeSp * 0.56f).coerceAtLeast(12f).sp,
+                                                lineHeight = (sizeSp * 0.74f).coerceAtLeast(16f).sp,
+                                                color = Color.White.copy(alpha = 0.88f)
                                             )
                                         }
                                     }
@@ -325,13 +362,33 @@ fun LyricsScreen(
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 24.dp, vertical = 16.dp)
                             ) {
-                                Text(
-                                    text = lyricsEntity?.plainLyrics ?: "",
-                                    fontFamily = SpaceMonoFont,
-                                    fontSize = (settings.lyricsFontSizeSp - 2f).coerceAtLeast(14f).sp,
-                                    lineHeight = 28.sp,
-                                    color = Color.White
-                                )
+                                val plainLines = remember(lyricsEntity?.plainLyrics) {
+                                    (lyricsEntity?.plainLyrics ?: "").lines()
+                                }
+                                plainLines.forEach { pLine ->
+                                    if (pLine.isBlank()) {
+                                        Spacer(Modifier.height(10.dp))
+                                    } else {
+                                        Text(
+                                            text = pLine,
+                                            fontFamily = SpaceMonoFont,
+                                            fontSize = (settings.lyricsFontSizeSp - 2f).coerceAtLeast(14f).sp,
+                                            lineHeight = 26.sp,
+                                            color = Color.White
+                                        )
+                                        val tr = if (settings.showTranslation) translations[pLine.trim()] else null
+                                        if (tr != null) {
+                                            Text(
+                                                text = tr,
+                                                fontFamily = SpaceMonoFont,
+                                                fontSize = (settings.lyricsFontSizeSp * 0.56f).coerceAtLeast(12f).sp,
+                                                lineHeight = 18.sp,
+                                                color = Color.White.copy(alpha = 0.80f),
+                                                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                         else -> {
@@ -364,13 +421,21 @@ fun LyricsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 10.dp)
                 ) {
-                    IconButton(onClick = { vm.setShowPronunciation(!settings.showPronunciation) }) {
-                        Icon(
-                            Icons.Default.Translate,
-                            contentDescription = "Pronunciation",
-                            tint = if (settings.showPronunciation) Color.White else Color.White.copy(alpha = 0.6f),
-                            modifier = Modifier.size(22.dp)
-                        )
+                    IconButton(onClick = { vm.setShowTranslation(!settings.showTranslation) }) {
+                        if (translating) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Translate,
+                                contentDescription = "Translate to English",
+                                tint = if (settings.showTranslation) Color.White else Color.White.copy(alpha = 0.6f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                     DottedSeekBar(
                         positionMs = playback.positionMs,
@@ -458,12 +523,20 @@ fun LyricsScreen(
                     Text(song?.artist ?: "", fontFamily = SpaceMonoFont, fontSize = 10.sp, color = Color(0xFF9E9E9E), maxLines = 1)
                 }
                 Row {
-                    IconButton(onClick = { vm.setShowPronunciation(!settings.showPronunciation) }) {
-                        Icon(
-                            Icons.Default.Translate,
-                            contentDescription = "Pronunciation",
-                            tint = if (settings.showPronunciation) Color.White else Color(0xFF666666)
-                        )
+                    IconButton(onClick = { vm.setShowTranslation(!settings.showTranslation) }) {
+                        if (translating) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Translate,
+                                contentDescription = "Translate to English",
+                                tint = if (settings.showTranslation) Color.White else Color(0xFF666666)
+                            )
+                        }
                     }
                     IconButton(onClick = {
                         val nextSize = if (settings.lyricsFontSizeSp >= 30f) 18f else settings.lyricsFontSizeSp + 4f
@@ -530,6 +603,7 @@ fun LyricsScreen(
                                     label = "lyricScale"
                                 )
                                 val sizeSp = settings.lyricsFontSizeSp
+                                val translatedLine = if (settings.showTranslation) translations[line.text.trim()] else null
                                 val roman = remember(line.text, settings.showPronunciation) {
                                     if (settings.showPronunciation) PronunciationHelper.romanize(line.text) else null
                                 }
@@ -561,7 +635,17 @@ fun LyricsScreen(
                                             text = roman,
                                             fontFamily = SpaceMonoFont,
                                             fontSize = (sizeSp * 0.55f).coerceAtLeast(11f).sp,
-                                            color = Color(0xFFBDBDBD)
+                                            color = Color(0xFF9E9E9E)
+                                        )
+                                    }
+                                    if (translatedLine != null) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = translatedLine,
+                                            fontFamily = SpaceMonoFont,
+                                            fontSize = (sizeSp * 0.58f).coerceAtLeast(12f).sp,
+                                            lineHeight = (sizeSp * 0.76f).coerceAtLeast(16f).sp,
+                                            color = Color(0xFFE0E0E0)
                                         )
                                     }
                                 }
@@ -639,13 +723,30 @@ fun LyricsScreen(
                                 }
                             }
                             val plainText = lyricsEntity?.plainLyrics ?: ""
-                            Text(
-                                text = plainText,
-                                fontFamily = SpaceMonoFont,
-                                fontSize = (settings.lyricsFontSizeSp - 4f).coerceAtLeast(14f).sp,
-                                lineHeight = 28.sp,
-                                color = Color.White
-                            )
+                            plainText.lines().forEach { pLine ->
+                                if (pLine.isBlank()) {
+                                    Spacer(Modifier.height(10.dp))
+                                } else {
+                                    Text(
+                                        text = pLine,
+                                        fontFamily = SpaceMonoFont,
+                                        fontSize = (settings.lyricsFontSizeSp - 4f).coerceAtLeast(14f).sp,
+                                        lineHeight = 26.sp,
+                                        color = Color.White
+                                    )
+                                    val tr = if (settings.showTranslation) translations[pLine.trim()] else null
+                                    if (tr != null) {
+                                        Text(
+                                            text = tr,
+                                            fontFamily = SpaceMonoFont,
+                                            fontSize = (settings.lyricsFontSizeSp * 0.56f).coerceAtLeast(12f).sp,
+                                            lineHeight = 18.sp,
+                                            color = Color(0xFFD0D0D0),
+                                            modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
                             if (settings.showPronunciation) {
                                 val romanPlain = remember(plainText) { PronunciationHelper.romanize(plainText) }
                                 if (romanPlain != null) {

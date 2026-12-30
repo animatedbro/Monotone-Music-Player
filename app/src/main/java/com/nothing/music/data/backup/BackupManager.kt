@@ -591,6 +591,7 @@ class BackupManager(
                 prefs.setAutoFetchLyrics(s.autoFetchLyrics)
                 prefs.setLyricsFontSizeSp(s.lyricsFontSizeSp)
                 prefs.setShowPronunciation(s.showPronunciation)
+                prefs.setShowTranslation(s.showTranslation)
                 prefs.setShowCanvasVisuals(s.showCanvasVisuals)
                 prefs.setCanvasEnabled(s.canvasEnabled)
                 prefs.setCanvasFolderUri(s.canvasFolderUri)
