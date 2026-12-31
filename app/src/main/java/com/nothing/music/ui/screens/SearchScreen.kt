@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,17 +87,55 @@ fun SearchScreen(vm: MainViewModel) {
     val pinnedItems by vm.pinnedItems.collectAsStateWithLifecycle()
 
     var filter by remember { mutableStateOf("ALL") }
-    var groupDetail by remember { mutableStateOf<GroupDetail?>(null) }
-    var openGenreItem by remember { mutableStateOf<GenreCardItem?>(null) }
-    var openArtistName by remember { mutableStateOf<String?>(null) }
+    var savedGroupTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedGroupSubtitle by rememberSaveable { mutableStateOf("") }
+    var savedGroupIsAlbum by rememberSaveable { mutableStateOf(false) }
+    var savedGroupSongIds by rememberSaveable { mutableStateOf<String?>(null) }
+    val groupDetail = remember(allSongs, savedGroupTitle, savedGroupSubtitle, savedGroupIsAlbum, savedGroupSongIds) {
+        val t = savedGroupTitle ?: return@remember null
+        val ids = savedGroupSongIds?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+        val matched = if (ids.isEmpty()) emptyList() else allSongs.filter { it.id in ids }
+        if (matched.isNotEmpty()) GroupDetail(t, savedGroupSubtitle, matched, savedGroupIsAlbum) else null
+    }
+    fun setGroupDetail(value: GroupDetail?) {
+        if (value == null) {
+            savedGroupTitle = null
+            savedGroupSubtitle = ""
+            savedGroupIsAlbum = false
+            savedGroupSongIds = null
+        } else {
+            savedGroupTitle = value.title
+            savedGroupSubtitle = value.subtitle
+            savedGroupIsAlbum = value.isAlbum
+            savedGroupSongIds = value.songs.joinToString(",") { it.id.toString() }
+        }
+    }
+    var savedGenreName by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedGenreSongIds by rememberSaveable { mutableStateOf<String?>(null) }
+    val openGenreItem = remember(allSongs, settings.genreCoverAlbumIds, savedGenreName, savedGenreSongIds) {
+        val name = savedGenreName ?: return@remember null
+        val ids = savedGenreSongIds?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+        val matched = if (ids.isEmpty()) emptyList() else allSongs.filter { it.id in ids }
+        if (matched.isNotEmpty()) buildGenreCardItem(name, matched, settings.genreCoverAlbumIds, preserveOrder = true) else null
+    }
+    fun setOpenGenreItem(value: GenreCardItem?) {
+        if (value == null) {
+            savedGenreName = null
+            savedGenreSongIds = null
+        } else {
+            savedGenreName = value.name
+            savedGenreSongIds = value.songs.joinToString(",") { it.id.toString() }
+        }
+    }
+    var openArtistName by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistTarget by remember { mutableStateOf<SongEntity?>(null) }
     var tagTarget by remember { mutableStateOf<SongEntity?>(null) }
 
     MonotonePredictiveBackHandler(enabled = groupDetail != null || openArtistName != null || openGenreItem != null) {
         when {
-            groupDetail != null -> groupDetail = null
+            groupDetail != null -> setGroupDetail(null)
             openArtistName != null -> openArtistName = null
-            openGenreItem != null -> openGenreItem = null
+            openGenreItem != null -> setOpenGenreItem(null)
         }
     }
 
@@ -259,11 +298,11 @@ fun SearchScreen(vm: MainViewModel) {
                                         pair.forEach { tile ->
                                             NothingOutlinedCard(
                                                 modifier = Modifier.weight(1f).springBounceClickable {
-                                                    openGenreItem = buildGenreCardItem(
+                                                    setOpenGenreItem(buildGenreCardItem(
                                                         name = tile.title,
                                                         songs = tile.songs,
                                                         coverOverrides = settings.genreCoverAlbumIds
-                                                    )
+                                                    ))
                                                 },
                                                 cornerRadius = 16.dp
                                             ) {
@@ -348,7 +387,7 @@ fun SearchScreen(vm: MainViewModel) {
                                                 modifier = Modifier.width(142.dp),
                                                 onClick = {
                                                     vm.commitSearchHistory(query)
-                                                    groupDetail = GroupDetail(album.name, album.artist, album.songs, isAlbum = true)
+                                                    setGroupDetail(GroupDetail(album.name, album.artist, album.songs, isAlbum = true))
                                                 }
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
@@ -452,7 +491,7 @@ fun SearchScreen(vm: MainViewModel) {
                     item = activeGenre,
                     currentSongId = currentSongId ?: -1L,
                     isPlaying = isPlaying,
-                    onBack = { openGenreItem = null },
+                    onBack = { setOpenGenreItem(null) },
                     onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
                     onShuffle = { vm.playSongs(activeGenre.songs, 0, shuffle = true) },
                     onSongClick = { idx -> vm.playSongs(activeGenre.songs, idx) },
@@ -512,7 +551,7 @@ fun SearchScreen(vm: MainViewModel) {
                     onEditTags = { tagTarget = it },
                     onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
                     onOpenAlbum = { albName, albArtist, albSongs ->
-                        groupDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                        setGroupDetail(GroupDetail(albName, albArtist, albSongs, isAlbum = true))
                     }
                 )
             }
@@ -537,7 +576,7 @@ fun SearchScreen(vm: MainViewModel) {
                     isAlbum = d.isAlbum,
                     albumStyle = settings.albumScreenStyle,
                     artistImagePath = albumArtistImg,
-                    onBack = { groupDetail = null },
+                    onBack = { setGroupDetail(null) },
                     onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
                     onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },
                     onSongClick = { idx -> vm.playSongs(d.songs, idx, isAlbumPlayback = d.isAlbum) },

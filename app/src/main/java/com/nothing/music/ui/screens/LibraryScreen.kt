@@ -136,9 +136,47 @@ fun LibraryScreen(
     val activeTabName = tabs.getOrElse(selectedTab) { "SONGS" }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
-    var groupDetail by remember { mutableStateOf<GroupDetail?>(null) }
-    var openArtistName by remember { mutableStateOf<String?>(null) }
-    var openGenreDetail by remember { mutableStateOf<GenreCardItem?>(null) }
+    var savedGroupTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedGroupSubtitle by rememberSaveable { mutableStateOf("") }
+    var savedGroupIsAlbum by rememberSaveable { mutableStateOf(false) }
+    var savedGroupSongIds by rememberSaveable { mutableStateOf<String?>(null) }
+    val groupDetail = remember(allSongs, savedGroupTitle, savedGroupSubtitle, savedGroupIsAlbum, savedGroupSongIds) {
+        val t = savedGroupTitle ?: return@remember null
+        val ids = savedGroupSongIds?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+        val matched = if (ids.isEmpty()) emptyList() else allSongs.filter { it.id in ids }
+        if (matched.isNotEmpty()) GroupDetail(t, savedGroupSubtitle, matched, savedGroupIsAlbum) else null
+    }
+    fun setGroupDetail(value: GroupDetail?) {
+        if (value == null) {
+            savedGroupTitle = null
+            savedGroupSubtitle = ""
+            savedGroupIsAlbum = false
+            savedGroupSongIds = null
+        } else {
+            savedGroupTitle = value.title
+            savedGroupSubtitle = value.subtitle
+            savedGroupIsAlbum = value.isAlbum
+            savedGroupSongIds = value.songs.joinToString(",") { it.id.toString() }
+        }
+    }
+    var openArtistName by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedGenreName by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedGenreSongIds by rememberSaveable { mutableStateOf<String?>(null) }
+    val openGenreDetail = remember(allSongs, settings.genreCoverAlbumIds, savedGenreName, savedGenreSongIds) {
+        val name = savedGenreName ?: return@remember null
+        val ids = savedGenreSongIds?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+        val matched = if (ids.isEmpty()) emptyList() else allSongs.filter { it.id in ids }
+        if (matched.isNotEmpty()) buildGenreCardItem(name, matched, settings.genreCoverAlbumIds, preserveOrder = true) else null
+    }
+    fun setOpenGenreDetail(value: GenreCardItem?) {
+        if (value == null) {
+            savedGenreName = null
+            savedGenreSongIds = null
+        } else {
+            savedGenreName = value.name
+            savedGenreSongIds = value.songs.joinToString(",") { it.id.toString() }
+        }
+    }
     var lastGenreDetail by remember { mutableStateOf<GenreCardItem?>(null) }
     val selectedIds = remember { mutableStateListOf<Long>() }
     val selectionMode = selectedIds.isNotEmpty()
@@ -153,7 +191,7 @@ fun LibraryScreen(
 
     MonotonePredictiveBackHandler(enabled = openArtistName != null || groupDetail != null || selectionMode) {
         when {
-            groupDetail != null -> groupDetail = null
+            groupDetail != null -> setGroupDetail(null)
             openArtistName != null -> openArtistName = null
             selectionMode -> selectedIds.clear()
         }
@@ -277,7 +315,7 @@ fun LibraryScreen(
                                             PinAction.OPEN -> {
                                                 when (pin.itemType) {
                                                     "ARTIST" -> openArtistName = pin.title
-                                                    "ALBUM" -> if (matched.isNotEmpty()) groupDetail = GroupDetail(pin.title, pin.subtitle, matched, isAlbum = true)
+                                                    "ALBUM" -> if (matched.isNotEmpty()) setGroupDetail(GroupDetail(pin.title, pin.subtitle, matched, isAlbum = true))
                                                     "SONG" -> if (matched.isNotEmpty()) vm.playSongs(matched, 0)
                                                 }
                                             }
@@ -386,7 +424,7 @@ fun LibraryScreen(
                                         trackCount = list.size,
                                         albumId = list.first().albumId,
                                         grayscale = settings.grayscaleArtwork,
-                                        onClick = { groupDetail = GroupDetail(album, list.first().artist, list, isAlbum = true) }
+                                        onClick = { setGroupDetail(GroupDetail(album, list.first().artist, list, isAlbum = true)) }
                                     )
                                 }
                             }
@@ -431,7 +469,7 @@ fun LibraryScreen(
                                 genres = genres,
                                 onGenreClick = { item ->
                                     lastGenreDetail = item
-                                    openGenreDetail = item
+                                    setOpenGenreDetail(item)
                                 }
                             )
                         }
@@ -446,7 +484,7 @@ fun LibraryScreen(
                                         subtitle = "${list.size} TRACKS · $folder",
                                         albumId = 0L,
                                         grayscale = settings.grayscaleArtwork,
-                                        onClick = { groupDetail = GroupDetail(shortName, folder, list) }
+                                        onClick = { setGroupDetail(GroupDetail(shortName, folder, list)) }
                                     )
                                     NothingHairlineDivider()
                                 }
@@ -503,7 +541,7 @@ fun LibraryScreen(
                     onEditTags = { tagEditSongs = listOf(it) },
                     onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
                     onOpenAlbum = { albName, albArtist, albSongs ->
-                        groupDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                        setGroupDetail(GroupDetail(albName, albArtist, albSongs, isAlbum = true))
                     }
                 )
             }
@@ -528,7 +566,7 @@ fun LibraryScreen(
                     isAlbum = detail.isAlbum,
                     albumStyle = settings.albumScreenStyle,
                     artistImagePath = albumArtistImg,
-                    onBack = { groupDetail = null },
+                    onBack = { setGroupDetail(null) },
                     onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = detail.isAlbum) },
                     onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = detail.isAlbum) },
                     onSongClick = { idx -> vm.playSongs(detail.songs, idx, isAlbumPlayback = detail.isAlbum) },
@@ -553,7 +591,7 @@ fun LibraryScreen(
                 animationSpec = tween(200, easing = FastOutSlowInEasing)
             ) + fadeOut(tween(180))
         ) {
-            MonotonePredictiveBackHandler(enabled = openGenreDetail != null) { openGenreDetail = null }
+            MonotonePredictiveBackHandler(enabled = openGenreDetail != null) { setOpenGenreDetail(null) }
             val rawActiveGenre = openGenreDetail ?: lastGenreDetail
             val activeGenre = remember(rawActiveGenre, settings.genreCoverAlbumIds) {
                 rawActiveGenre?.let { buildGenreCardItem(it.name, it.songs, settings.genreCoverAlbumIds, preserveOrder = true) }
@@ -563,7 +601,7 @@ fun LibraryScreen(
                     item = activeGenre,
                     currentSongId = currentSongId ?: -1L,
                     isPlaying = isPlaying,
-                    onBack = { openGenreDetail = null },
+                    onBack = { setOpenGenreDetail(null) },
                     onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
                     onShuffle = { vm.playSongs(activeGenre.songs, 0, shuffle = true) },
                     onSongClick = { idx -> vm.playSongs(activeGenre.songs, idx) },
