@@ -21,6 +21,7 @@
 - **GitHub README**: Refreshed `README.md` to document all current styles, studios, and features.
 
 ### Fixed
+- **Edge-to-Edge Artist & Album Pages from Home**: Removed extra top/bottom system bar padding on `MainDestination.Artist` in `MainScreen.kt` so Artist and Album pages opened from Home or Now Playing fill the entire screen edge-to-edge (matching Library).
 - **Playful Home Screen Polish & Artist Navigation**: Replaced the harsh hero cutoff with a seamless `BlendMode.DstIn` vertical alpha fade melting into a continuous adaptive tonal background, switched typography from monospace to crisp `SansSerif`, added subtle parallax/zoom swipe transitions on the hero pager, and wired all artist cards, `View >` hero slides, and `Similar to` headers to open the full-screen **Artist** page instead of playing a random song.
 - **Cover Art Cropper & Pan/Zoom Fix**: Rebuilt `CoverArtCropDialog` with aspect-aware `Canvas` rendering so landscape and portrait photos pan freely without clipping or snapping, added centroid-anchored pinch-to-zoom, double-tap zoom reset, a fade-in 3×3 rule-of-thirds grid overlay while dragging/pinching, safe 2048px decode downsampling, exact 1:1 crop math matching the preview, and fixed the **Apply cover art** button wrapping onto two lines.
 - **Playful Home Screen Refinements**: Pinned the greeting header at the top so `♪ Monotone` crossfades into the time-based greeting with a translucent backdrop on scroll, deduplicated artists and songs across **Keep listening** and consecutive **Similar to** rows, added a full-thumbnail dark scrim behind the dancing equalizer on active track cards, redesigned the **Pick a track / Gacha** hero slide with a tilted artwork tile and artwork-tinted hero CTA pills (`Play`/`Pause`, `View >`, `Roll`), and added a smooth scale + fade transition when opening **Artist** pages.
@@ -31,10 +32,12 @@
 - **Google Fonts CI Flakes**: Added automatic curl retries in GitHub Actions to avoid transient HTTP 503 build failures.
 
 ### Removed
+- **Gacha / Pick a track Slide (Playful Home)**: Removed the **Gacha / Pick a track (Roll)** slide from the top hero carousel in the **Playful** home screen style.
 - **Ambient Now Playing Style**: Removed the `Ambient` option from Now Playing Styles (Album and Lyrics Ambient styles remain unchanged).
 - **"Horizon" Home Screen Style**: Removed from the app, preferences, and Settings (`HomeScreenStyle` now contains `DEFAULT`, `IMMERSIVE`, and `MOODY`).
 - **Experimental "Atlus" Now Playing Style**: Completely removed from the app, enums, and Settings.
 - **Hardcoded Legacy Beta Changelog**: Replaced the static `v2.1.0-beta` / Lumiv changelog entries with the live GitHub Releases feed.
 
 ### Changed
+- **Library Albums & Artists Grid View**: Replaced the flat list views on the **ALBUMS** and **ARTISTS** tabs with a 2-column rounded card grid matching **GENRES** (square cover art, subtle bottom scrim, top-right track count badge, bold title, and muted subtitle).
 - **Material Now Playing Style**: Disabled Canvas video playback and removed Canvas video menu options (matching **Pixel** and **Vinyl** styles).

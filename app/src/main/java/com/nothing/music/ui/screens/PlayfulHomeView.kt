@@ -47,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -107,9 +106,6 @@ private sealed class PlayfulHeroSlide {
         val heroSong: SongEntity
     ) : PlayfulHeroSlide()
 
-    data class GachaSlide(
-        val heroSong: SongEntity
-    ) : PlayfulHeroSlide()
 }
 
 private sealed class PlayfulMixedItem {
@@ -214,7 +210,6 @@ fun PlayfulHomeView(
                     )
                 )
             }
-            list.add(PlayfulHeroSlide.GachaSlide(heroSong = source.last()))
         }
         list
     }
@@ -223,7 +218,6 @@ fun PlayfulHomeView(
     val activeHeroSong = when (val slide = heroSlides.getOrNull(pagerState.currentPage)) {
         is PlayfulHeroSlide.TrackSlide -> slide.song
         is PlayfulHeroSlide.ArtistSlide -> slide.heroSong
-        is PlayfulHeroSlide.GachaSlide -> slide.heroSong
         null -> allSongs.firstOrNull()
     }
     val rawHeroTint = rememberAmbientAlbumColor(
@@ -347,7 +341,6 @@ fun PlayfulHomeView(
                             val slideSong = when (slide) {
                                 is PlayfulHeroSlide.TrackSlide -> slide.song
                                 is PlayfulHeroSlide.ArtistSlide -> slide.heroSong
-                                is PlayfulHeroSlide.GachaSlide -> slide.heroSong
                             }
                             val slideTint = rememberAmbientAlbumColor(slideSong.albumId, slideSong.artist)
                             val slidePillTint = remember(slideTint) { lerp(Color.White, slideTint, 0.24f) }
@@ -358,101 +351,39 @@ fun PlayfulHomeView(
                             val zoomScale = 1f + abs(pageOffset) * 0.06f
 
                             Box(modifier = Modifier.fillMaxSize()) {
-                                if (slide is PlayfulHeroSlide.GachaSlide) {
-                                    // Custom playful split Gacha graphic composition (tilted artwork tile + Roll pill)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                compositingStrategy = CompositingStrategy.Offscreen
-                                            }
-                                            .drawWithContent {
-                                                drawContent()
-                                                drawRect(
-                                                    brush = Brush.verticalGradient(
-                                                        0.0f to Color.Black,
-                                                        0.52f to Color.Black,
-                                                        0.82f to Color.Black.copy(alpha = 0.35f),
-                                                        1.0f to Color.Transparent
-                                                    ),
-                                                    blendMode = BlendMode.DstIn
-                                                )
-                                            }
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(
-                                                        lerp(Color(0xFF1F1C28), slideTint, 0.45f),
-                                                        Color(0xFF131218)
-                                                    )
-                                                )
-                                            )
-                                    ) {
-                                        // Soft pastel Play triangle watermark behind tilted tile
-                                        Icon(
-                                            imageVector = Icons.Default.PlayArrow,
-                                            contentDescription = null,
-                                            tint = slidePillTint.copy(alpha = 0.28f),
-                                            modifier = Modifier
-                                                .size(210.dp)
-                                                .align(Alignment.CenterStart)
-                                                .padding(start = 16.dp, top = 28.dp)
-                                                .rotate(-12f)
-                                        )
-                                        // Tilted rounded cover card peeking from upper-right
-                                        Box(
-                                            modifier = Modifier
-                                                .size(196.dp)
-                                                .align(Alignment.CenterEnd)
-                                                .padding(end = 10.dp, top = 36.dp)
-                                                .rotate(9f)
-                                                .clip(RoundedCornerShape(26.dp))
-                                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(26.dp))
-                                        ) {
-                                            MonochromeArtwork(
-                                                albumId = slideSong.albumId,
-                                                customUri = null,
-                                                grayscale = grayscale,
-                                                seed = slideSong.id.toInt(),
-                                                cornerRadius = 26.dp,
-                                                modifier = Modifier.fillMaxSize()
+                                // Artwork fades smoothly to transparent via DstIn mask (zero seam!)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX = zoomScale
+                                            scaleY = zoomScale
+                                            translationX = -pageOffset * 36f
+                                            compositingStrategy = CompositingStrategy.Offscreen
+                                        }
+                                        .drawWithContent {
+                                            drawContent()
+                                            drawRect(
+                                                brush = Brush.verticalGradient(
+                                                    0.0f to Color.Black,
+                                                    0.42f to Color.Black,
+                                                    0.66f to Color.Black.copy(alpha = 0.72f),
+                                                    0.84f to Color.Black.copy(alpha = 0.25f),
+                                                    0.96f to Color.Black.copy(alpha = 0.04f),
+                                                    1.0f to Color.Transparent
+                                                ),
+                                                blendMode = BlendMode.DstIn
                                             )
                                         }
-                                    }
-                                } else {
-                                    // Artwork fades smoothly to transparent via DstIn mask (zero seam!)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                scaleX = zoomScale
-                                                scaleY = zoomScale
-                                                translationX = -pageOffset * 36f
-                                                compositingStrategy = CompositingStrategy.Offscreen
-                                            }
-                                            .drawWithContent {
-                                                drawContent()
-                                                drawRect(
-                                                    brush = Brush.verticalGradient(
-                                                        0.0f to Color.Black,
-                                                        0.42f to Color.Black,
-                                                        0.66f to Color.Black.copy(alpha = 0.72f),
-                                                        0.84f to Color.Black.copy(alpha = 0.25f),
-                                                        0.96f to Color.Black.copy(alpha = 0.04f),
-                                                        1.0f to Color.Transparent
-                                                    ),
-                                                    blendMode = BlendMode.DstIn
-                                                )
-                                            }
-                                    ) {
-                                        MonochromeArtwork(
-                                            albumId = slideSong.albumId,
-                                            customUri = null,
-                                            grayscale = grayscale,
-                                            seed = slideSong.id.toInt(),
-                                            cornerRadius = 0.dp,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
+                                ) {
+                                    MonochromeArtwork(
+                                        albumId = slideSong.albumId,
+                                        customUri = null,
+                                        grayscale = grayscale,
+                                        seed = slideSong.id.toInt(),
+                                        cornerRadius = 0.dp,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
 
                                 // Gentle top vignette for crisp greeting legibility
@@ -548,36 +479,6 @@ fun PlayfulHomeView(
                                                 trailingChevron = true,
                                                 containerColor = slidePillTint,
                                                 onClick = { onOpenArtist(slide.artistName) }
-                                            )
-                                        }
-                                        is PlayfulHeroSlide.GachaSlide -> {
-                                            Text(
-                                                text = "Gacha",
-                                                fontFamily = PlayfulFont,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color.White.copy(alpha = 0.80f)
-                                            )
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(
-                                                text = "Pick a track",
-                                                fontFamily = PlayfulFont,
-                                                fontSize = 26.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
-                                            )
-                                            Spacer(Modifier.height(14.dp))
-                                            PlayfulHeroPillButton(
-                                                label = "Roll",
-                                                icon = Icons.Default.Casino,
-                                                containerColor = ctaPillTint,
-                                                onClick = {
-                                                    if (allSongs.isNotEmpty()) {
-                                                        val idx = Random.nextInt(allSongs.size)
-                                                        vm.playSongs(allSongs, idx)
-                                                        onOpenNowPlaying()
-                                                    }
-                                                }
                                             )
                                         }
                                     }

@@ -33,6 +33,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -106,6 +110,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.nothing.music.ui.theme.rememberAmbientAlbumColor
 import com.nothing.music.ui.theme.rememberNowPlayingTones
 import com.nothing.music.ui.theme.SpaceMonoFont
+import com.nothing.music.ui.theme.tactilePress
 import kotlinx.coroutines.launch
 
 data class GroupDetail(val title: String, val subtitle: String, val songs: List<SongEntity>, val isAlbum: Boolean = false)
@@ -445,33 +450,22 @@ fun LibraryScreen(
                                 }
                                 if (settings.sortAscending) sorted else sorted.reversed()
                             }
-                            val albumListState = rememberLazyListState()
-                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                LazyColumn(state = albumListState, contentPadding = PaddingValues(bottom = 160.dp)) {
-                                    itemsIndexed(albums, key = { _, (album, _) -> "album_$album" }, contentType = { _, _ -> "album" }) { _, (album, list) ->
-                                        val pinKey = "ALBUM:$album"
-                                        val pinned = pinnedItems.any { it.pinKey == pinKey }
-                                        val yr = list.first().year.takeIf { it > 0 }?.let { " · $it" } ?: ""
-                                        GroupRow(
-                                            title = album,
-                                            subtitle = "${list.first().artist} · ${list.size} TRACKS$yr",
-                                            albumId = list.first().albumId,
-                                            grayscale = settings.grayscaleArtwork,
-                                            isPinned = pinned,
-                                            onPinClick = {
-                                                if (pinned) vm.unpinItem(pinKey)
-                                                else vm.pinItem(pinKey, "ALBUM", list.first().albumId, album, list.first().artist, list.first().albumId)
-                                            },
-                                            onClick = { groupDetail = GroupDetail(album, list.first().artist, list, isAlbum = true) }
-                                        )
-                                        NothingHairlineDivider()
-                                    }
-                                }
-                                if (albums.size >= 8) {
-                                    AlphabetFastScroller(
-                                        itemKeys = albums.map { it.key },
-                                        listState = albumListState,
-                                        modifier = Modifier.align(Alignment.CenterEnd)
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 188.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp),
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            ) {
+                                items(albums, key = { (album, _) -> "album_card_$album" }) { (album, list) ->
+                                    val yr = list.first().year.takeIf { it > 0 }?.let { " · $it" } ?: ""
+                                    LibraryMediaCard(
+                                        title = album,
+                                        subtitle = "${list.first().artist}$yr",
+                                        trackCount = list.size,
+                                        albumId = list.first().albumId,
+                                        grayscale = settings.grayscaleArtwork,
+                                        onClick = { groupDetail = GroupDetail(album, list.first().artist, list, isAlbum = true) }
                                     )
                                 }
                             }
@@ -487,32 +481,23 @@ fun LibraryScreen(
                                 }
                                 map.entries.sortedBy { it.key.lowercase() }
                             }
-                            val artistListState = rememberLazyListState()
-                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                LazyColumn(state = artistListState, contentPadding = PaddingValues(bottom = 160.dp)) {
-                                    itemsIndexed(artists, key = { _, (artist, _) -> "artist_$artist" }, contentType = { _, _ -> "artist" }) { _, (artist, list) ->
-                                        val pinKey = "ARTIST:$artist"
-                                        val pinned = pinnedItems.any { it.pinKey == pinKey }
-                                        GroupRow(
-                                            title = artist,
-                                            subtitle = "${list.size} TRACKS",
-                                            albumId = list.first().albumId,
-                                            grayscale = settings.grayscaleArtwork,
-                                            isPinned = pinned,
-                                            onPinClick = {
-                                                if (pinned) vm.unpinItem(pinKey)
-                                                else vm.pinItem(pinKey, "ARTIST", 0L, artist, "${list.size} TRACKS", list.first().albumId)
-                                            },
-                                            onClick = { openArtistName = artist }
-                                        )
-                                        NothingHairlineDivider()
-                                    }
-                                }
-                                if (artists.size >= 8) {
-                                    AlphabetFastScroller(
-                                        itemKeys = artists.map { it.key },
-                                        listState = artistListState,
-                                        modifier = Modifier.align(Alignment.CenterEnd)
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 188.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp),
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            ) {
+                                items(artists, key = { (artist, _) -> "artist_card_$artist" }) { (artist, list) ->
+                                    val albumCount = list.map { it.album }.distinct().size
+                                    val subtitle = if (albumCount > 1) "$albumCount albums" else "1 album"
+                                    LibraryMediaCard(
+                                        title = artist,
+                                        subtitle = subtitle,
+                                        trackCount = list.size,
+                                        albumId = list.first().albumId,
+                                        grayscale = settings.grayscaleArtwork,
+                                        onClick = { openArtistName = artist }
                                     )
                                 }
                             }
@@ -1543,5 +1528,81 @@ private fun AmbientAlbumDetailView(
                 Spacer(Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun LibraryMediaCard(
+    title: String,
+    subtitle: String,
+    trackCount: Int,
+    albumId: Long,
+    grayscale: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactilePress(pressedScale = 0.94f) { onClick() }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF1A1A20))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+        ) {
+            MonochromeArtwork(
+                albumId = albumId,
+                grayscale = grayscale,
+                cornerRadius = 18.dp,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f))
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "$trackCount",
+                    fontFamily = SpaceMonoFont,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            fontSize = 12.sp,
+            color = Color.White.copy(alpha = 0.58f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

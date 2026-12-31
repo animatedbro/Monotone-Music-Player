@@ -284,7 +284,7 @@ fun MainScreen(
                         albumArtMap = resolved
                     }
                     var artistAlbumDetail by remember(aName) { mutableStateOf<GroupDetail?>(null) }
-                    Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                         if (artistAlbumDetail != null) {
                             val detail = artistAlbumDetail!!
                             GroupSongsDetailView(
