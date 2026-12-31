@@ -865,7 +865,8 @@ fun SettingsScreen(
                 listOf(
                     "Default" to "Classic Monotone dot-matrix home",
                     "Immersive" to "Full-bleed hero, Orbit grid & carousels",
-                    "Moody" to "Dark canvas, emerald pills & pastel mixes"
+                    "Moody" to "Dark canvas, emerald pills & pastel mixes",
+                    "Playful" to "Adaptive hero pager, mood chips & mixes"
                 ),
                 settings.homeScreenStyle.ordinal,
                 { idx: Int -> vm.setHomeScreenStyle(HomeScreenStyle.entries[idx]) }

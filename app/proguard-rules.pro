@@ -24,3 +24,5 @@
 -dontwarn javax.imageio.**
 -dontwarn java.awt.**
 -dontwarn androidx.media3.**
+-keep class com.kyant.taglib.** { *; }
+-dontwarn com.kyant.taglib.**

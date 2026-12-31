@@ -21,7 +21,7 @@ enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
 enum class NowPlayingStyle { DEFAULT, IMMERSIVE, VINYL, PIXEL, GLASS, MOODY, MATERIAL, SPATIAL }
 enum class AlbumScreenStyle { DEFAULT, IMMERSIVE, AMBIENT }
 enum class LyricsStyle { DEFAULT, AMBIENT }
-enum class HomeScreenStyle { DEFAULT, IMMERSIVE, MOODY }
+enum class HomeScreenStyle { DEFAULT, IMMERSIVE, MOODY, PLAYFUL }
 enum class SortField { TITLE, ARTIST, YEAR, DATE_ADDED, DURATION, PLAY_COUNT }
 enum class TransitionMode { STANDARD, CROSSFADE, AUTOMIX }
 enum class AutoMixLength { SHORT, AUTO, LONG }

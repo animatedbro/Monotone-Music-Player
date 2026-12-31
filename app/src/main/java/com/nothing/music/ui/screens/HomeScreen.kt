@@ -102,6 +102,20 @@ fun HomeScreen(
         return
     }
 
+    if (settings.homeScreenStyle == HomeScreenStyle.PLAYFUL) {
+        PlayfulHomeView(
+            vm = vm,
+            onOpenSettings = onOpenSettings,
+            onOpenStats = onOpenStats,
+            onOpenNowPlaying = onOpenNowPlaying,
+            onOpenBeta = { showBeta = true }
+        )
+        if (showBeta) {
+            BetaChangelogSheet(onDismiss = { showBeta = false })
+        }
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
         DotGridBackground()
         LazyColumn(

@@ -116,6 +116,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.gson)
     implementation(libs.jaudiotagger)
+    implementation(libs.taglib)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
 

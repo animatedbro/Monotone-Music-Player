@@ -486,8 +486,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
-    // Tag Editor
+    // Tag Editor (TagLib)
     suspend fun readEmbeddedLyrics(song: SongEntity): String = c.tagEditor.readEmbeddedLyrics(song)
+
+    suspend fun readTagMetadata(song: SongEntity): com.nothing.music.data.tags.TagMetadataSnapshot =
+        c.tagEditor.readMetadata(song)
+
+    suspend fun exportCoverArt(song: SongEntity): Result<String> =
+        c.tagEditor.exportCoverArt(song)
 
     suspend fun applyTagEdits(songs: List<SongEntity>, req: TagEditRequest): TagEditResult =
         c.tagEditor.applyEdits(songs, req)
