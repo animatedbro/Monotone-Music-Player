@@ -61,7 +61,8 @@ fun HomeScreen(
     vm: MainViewModel,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
-    onOpenNowPlaying: () -> Unit
+    onOpenNowPlaying: () -> Unit,
+    onOpenArtist: (String) -> Unit = {}
 ) {
     val colors = LocalNothingColors.current
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -108,6 +109,7 @@ fun HomeScreen(
             onOpenSettings = onOpenSettings,
             onOpenStats = onOpenStats,
             onOpenNowPlaying = onOpenNowPlaying,
+            onOpenArtist = onOpenArtist,
             onOpenBeta = { showBeta = true }
         )
         if (showBeta) {

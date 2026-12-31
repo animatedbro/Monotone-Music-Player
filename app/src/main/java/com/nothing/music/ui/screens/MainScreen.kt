@@ -224,12 +224,22 @@ fun MainScreen(
                                 (slideOutVertically(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)) { it / 3 } +
                                     fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)))
                         }
-                        targetState is MainDestination.Settings || targetState is MainDestination.Stats || targetState is MainDestination.Artist -> {
+                        targetState is MainDestination.Artist -> {
+                            (scaleIn(initialScale = 0.94f, animationSpec = NothingMotion.enterTween(280)) +
+                                fadeIn(tween(240))) togetherWith
+                                fadeOut(tween(180))
+                        }
+                        initialState is MainDestination.Artist -> {
+                            fadeIn(NothingMotion.enterTween(NothingMotion.CONTROL_MS)) togetherWith
+                                (scaleOut(targetScale = 0.96f, animationSpec = NothingMotion.exitTween(220)) +
+                                    fadeOut(tween(180)))
+                        }
+                        targetState is MainDestination.Settings || targetState is MainDestination.Stats -> {
                             (slideInHorizontally(NothingMotion.enterTween(NothingMotion.SCREEN_MS)) { it / 4 } +
                                 fadeIn(NothingMotion.enterTween(NothingMotion.SCREEN_MS))) togetherWith
                                 fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS))
                         }
-                        initialState is MainDestination.Settings || initialState is MainDestination.Stats || initialState is MainDestination.Artist -> {
+                        initialState is MainDestination.Settings || initialState is MainDestination.Stats -> {
                             fadeIn(NothingMotion.enterTween(NothingMotion.CONTROL_MS)) togetherWith
                                 (slideOutHorizontally(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)) { it / 4 } +
                                     fadeOut(NothingMotion.exitTween(NothingMotion.SCREEN_EXIT_MS)))
@@ -640,7 +650,8 @@ fun MainScreen(
                                             vm = vm,
                                             onOpenSettings = { showSettings = true },
                                             onOpenStats = { showStats = true },
-                                            onOpenNowPlaying = { showNowPlaying = true }
+                                            onOpenNowPlaying = { showNowPlaying = true },
+                                            onOpenArtist = { artist -> nowPlayingArtist = artist }
                                         )
                                         1 -> LibraryScreen(vm = vm, onOpenStats = { showStats = true })
                                         2 -> SearchScreen(vm = vm)

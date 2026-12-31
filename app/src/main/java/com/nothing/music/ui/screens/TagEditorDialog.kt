@@ -109,6 +109,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -968,44 +977,96 @@ private fun CoverArtCropDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    var bitmap by remember(imageUri) { mutableStateOf<Bitmap?>(null) }
+    var imageBitmap by remember(imageUri) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var decodeFailed by remember(imageUri) { mutableStateOf(false) }
+
+    var scale by remember(imageUri) { mutableFloatStateOf(1f) }
+    var offset by remember(imageUri) { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var isTransforming by remember { mutableStateOf(false) }
     var applying by remember { mutableStateOf(false) }
+    var cropError by remember { mutableStateOf<String?>(null) }
+
+    val gridAlpha by animateFloatAsState(
+        targetValue = if (isTransforming) 1f else 0f,
+        animationSpec = tween(durationMillis = if (isTransforming) 120 else 280),
+        label = "cropGridAlpha"
+    )
 
     LaunchedEffect(imageUri) {
-        bitmap = withContext(Dispatchers.IO) {
+        decodeFailed = false
+        val decoded = withContext(Dispatchers.IO) {
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     val src = ImageDecoder.createSource(context.contentResolver, imageUri)
-                    ImageDecoder.decodeBitmap(src) { decoder, _, _ ->
+                    ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
                         decoder.isMutableRequired = true
                         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        val maxDim = max(info.size.width, info.size.height)
+                        if (maxDim > 2048) {
+                            val ratio = 2048f / maxDim.toFloat()
+                            decoder.setTargetSize(
+                                (info.size.width * ratio).roundToInt().coerceAtLeast(1),
+                                (info.size.height * ratio).roundToInt().coerceAtLeast(1)
+                            )
+                        }
                     }
                 } else {
                     @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, imageUri)
+                    val raw = MediaStore.Images.Media.getBitmap(context.contentResolver, imageUri)
+                    val maxDim = max(raw.width, raw.height)
+                    if (maxDim > 2048) {
+                        val ratio = 2048f / maxDim.toFloat()
+                        Bitmap.createScaledBitmap(
+                            raw,
+                            (raw.width * ratio).roundToInt().coerceAtLeast(1),
+                            (raw.height * ratio).roundToInt().coerceAtLeast(1),
+                            true
+                        )
+                    } else raw
                 }
             }.getOrNull()
         }
+        if (decoded != null) {
+            bitmap = decoded
+            imageBitmap = decoded.asImageBitmap()
+        } else {
+            decodeFailed = true
+        }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    fun clampOffset(rawOffset: Offset, currentScale: Float, bmp: Bitmap, vp: Float): Offset {
+        if (vp <= 0f) return Offset.Zero
+        val baseScale = max(vp / bmp.width.toFloat(), vp / bmp.height.toFloat())
+        val maxX = ((bmp.width * baseScale * currentScale) - vp).coerceAtLeast(0f) / 2f
+        val maxY = ((bmp.height * baseScale * currentScale) - vp).coerceAtLeast(0f) / 2f
+        return Offset(
+            rawOffset.x.coerceIn(-maxX, maxX),
+            rawOffset.y.coerceIn(-maxY, maxY)
+        )
+    }
+
+    Dialog(
+        onDismissRequest = { if (!applying) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 16.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(EditorCard)
-                .padding(22.dp),
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "Adjust your cover art",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(18.dp))
             Box(
@@ -1015,80 +1076,173 @@ private fun CoverArtCropDialog(
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color.Black)
                     .clipToBounds()
-                    .onSizeChanged { boxSize = it }
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            val newScale = (scale * zoom).coerceIn(1f, 4f)
+                    .onSizeChanged { newSize ->
+                        boxSize = newSize
+                        val bmp = bitmap
+                        if (bmp != null && newSize.width > 0) {
+                            offset = clampOffset(offset, scale, bmp, newSize.width.toFloat())
+                        }
+                    }
+                    // Track touch press/release to fade the 3x3 rule-of-thirds grid overlay
+                    .pointerInput(imageUri) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            isTransforming = true
+                            do {
+                                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                            } while (event.changes.any { it.pressed })
+                            isTransforming = false
+                        }
+                    }
+                    // Double-tap toggles 1x <-> 2x zoom cleanly
+                    .pointerInput(imageUri, bitmap) {
+                        detectTapGestures(
+                            onDoubleTap = { tapPos ->
+                                val bmp = bitmap ?: return@detectTapGestures
+                                val vp = boxSize.width.toFloat()
+                                if (vp <= 0f) return@detectTapGestures
+                                if (scale > 1.05f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    val newScale = 2f
+                                    val center = Offset(vp / 2f, vp / 2f)
+                                    val raw = (offset - (tapPos - center)) * newScale + (tapPos - center)
+                                    scale = newScale
+                                    offset = clampOffset(raw, newScale, bmp, vp)
+                                }
+                            }
+                        )
+                    }
+                    // Smooth pinch-to-zoom around centroid + free pan for square, landscape & portrait images
+                    .pointerInput(imageUri, bitmap) {
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            val bmp = bitmap ?: return@detectTransformGestures
+                            val vp = boxSize.width.toFloat()
+                            if (vp <= 0f) return@detectTransformGestures
+                            val oldScale = scale
+                            val newScale = (oldScale * zoom).coerceIn(1f, 4f)
+                            val scaleRatio = newScale / oldScale
+                            val center = Offset(vp / 2f, vp / 2f)
+                            val centroidDelta = centroid - center
+                            val adjusted = (offset - centroidDelta) * scaleRatio + centroidDelta + pan
                             scale = newScale
-                            val maxPan = (boxSize.width * (newScale - 1f)) / 2f
-                            offset = Offset(
-                                (offset.x + pan.x).coerceIn(-maxPan, maxPan),
-                                (offset.y + pan.y).coerceIn(-maxPan, maxPan)
-                            )
+                            offset = clampOffset(adjusted, newScale, bmp, vp)
                         }
                     },
                 contentAlignment = Alignment.Center
             ) {
+                val imgBmp = imageBitmap
                 val bmp = bitmap
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = offset.x
-                                translationY = offset.y
+                when {
+                    imgBmp != null && bmp != null -> {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val vp = size.width
+                            val baseScale = max(vp / bmp.width.toFloat(), vp / bmp.height.toFloat())
+                            val dispW = bmp.width * baseScale * scale
+                            val dispH = bmp.height * baseScale * scale
+                            val drawLeft = (vp - dispW) / 2f + offset.x
+                            val drawTop = (vp - dispH) / 2f + offset.y
+
+                            drawImage(
+                                image = imgBmp,
+                                dstOffset = IntOffset(drawLeft.roundToInt(), drawTop.roundToInt()),
+                                dstSize = IntSize(dispW.roundToInt().coerceAtLeast(1), dispH.roundToInt().coerceAtLeast(1))
+                            )
+
+                            // 3x3 Rule-of-thirds grid overlay while dragging or pinching
+                            if (gridAlpha > 0.01f) {
+                                val lineColor = Color.White.copy(alpha = 0.45f * gridAlpha)
+                                val strokePx = 1.dp.toPx()
+                                val third = vp / 3f
+                                drawLine(lineColor, Offset(third, 0f), Offset(third, vp), strokePx)
+                                drawLine(lineColor, Offset(third * 2f, 0f), Offset(third * 2f, vp), strokePx)
+                                drawLine(lineColor, Offset(0f, third), Offset(vp, third), strokePx)
+                                drawLine(lineColor, Offset(0f, third * 2f), Offset(vp, third * 2f), strokePx)
                             }
-                    )
-                } else {
-                    CircularProgressIndicator(color = EditorAccent, strokeWidth = 2.dp)
+                        }
+                    }
+                    decodeFailed -> {
+                        Text(
+                            text = "Could not load image",
+                            fontSize = 13.sp,
+                            color = EditorMuted
+                        )
+                    }
+                    else -> {
+                        CircularProgressIndicator(color = EditorAccent, strokeWidth = 2.5.dp)
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "Use pinch and drag gestures to find the perfect framing.",
+                text = cropError ?: "Use pinch and drag gestures to find the perfect framing.",
                 fontSize = 12.sp,
-                color = EditorMuted,
+                color = if (cropError != null) Color(0xFFFF8A80) else EditorMuted,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(22.dp),
-                    border = null
+                TextButton(
+                    onClick = { if (!applying) onDismiss() },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    modifier = Modifier.height(44.dp)
                 ) {
-                    Text("Cancel", color = Color.White, fontSize = 14.sp)
+                    Text(
+                        text = "Cancel",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
                 Button(
                     onClick = {
                         val bmp = bitmap ?: return@Button
                         if (applying) return@Button
                         applying = true
+                        cropError = null
+                        val snapScale = scale
+                        val snapOffset = offset
+                        val snapVp = boxSize.width.toFloat()
                         scope.launch {
-                            val bytes = withContext(Dispatchers.Default) {
-                                cropSquareJpeg(bmp, scale, offset, boxSize)
+                            val result = withContext(Dispatchers.Default) {
+                                runCatching { cropSquareJpeg(bmp, snapScale, snapOffset, snapVp) }
                             }
                             applying = false
-                            onApply(bytes)
+                            result.fold(
+                                onSuccess = { bytes -> onApply(bytes) },
+                                onFailure = { cropError = "Failed to crop image. Try another photo." }
+                            )
                         }
                     },
+                    enabled = bitmap != null && !applying,
                     shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = EditorAccent, contentColor = EditorAccentText),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EditorAccent,
+                        contentColor = EditorAccentText,
+                        disabledContainerColor = EditorAccent.copy(alpha = 0.4f),
+                        disabledContentColor = EditorAccentText.copy(alpha = 0.6f)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
                     modifier = Modifier.height(44.dp)
                 ) {
                     if (applying) {
                         CircularProgressIndicator(color = EditorAccentText, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                     } else {
-                        Text("Apply cover art", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Apply cover art",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -1096,22 +1250,32 @@ private fun CoverArtCropDialog(
     }
 }
 
-private fun cropSquareJpeg(src: Bitmap, scale: Float, offset: Offset, viewport: IntSize): ByteArray {
+private fun cropSquareJpeg(src: Bitmap, scale: Float, offset: Offset, viewportPx: Float): ByteArray {
     val w = src.width.toFloat()
     val h = src.height.toFloat()
-    val baseSquare = min(w, h)
-    val cropSide = (baseSquare / scale.coerceAtLeast(1f)).coerceIn(1f, baseSquare)
-    val vp = viewport.width.coerceAtLeast(1).toFloat()
-    val pxPerView = cropSide / vp
-    val centerX = w / 2f - offset.x * pxPerView
-    val centerY = h / 2f - offset.y * pxPerView
-    val left = (centerX - cropSide / 2f).coerceIn(0f, (w - cropSide).coerceAtLeast(0f)).roundToInt()
-    val top = (centerY - cropSide / 2f).coerceIn(0f, (h - cropSide).coerceAtLeast(0f)).roundToInt()
-    val sideInt = cropSide.roundToInt().coerceIn(1, min(src.width - left, src.height - top))
+    val safeScale = scale.coerceAtLeast(1f)
+    val vp = viewportPx.coerceAtLeast(1f)
+    val baseScale = max(vp / w, vp / h)
+    val totalScale = baseScale * safeScale
+    val dispW = w * totalScale
+    val dispH = h * totalScale
+    val drawLeft = (vp - dispW) / 2f + offset.x
+    val drawTop = (vp - dispH) / 2f + offset.y
+
+    val srcSideF = (vp / totalScale).coerceIn(1f, min(w, h))
+    val srcLeftF = ((-drawLeft) / totalScale).coerceIn(0f, (w - srcSideF).coerceAtLeast(0f))
+    val srcTopF = ((-drawTop) / totalScale).coerceIn(0f, (h - srcSideF).coerceAtLeast(0f))
+
+    val left = srcLeftF.roundToInt().coerceIn(0, (src.width - 1).coerceAtLeast(0))
+    val top = srcTopF.roundToInt().coerceIn(0, (src.height - 1).coerceAtLeast(0))
+    val sideInt = srcSideF.roundToInt().coerceIn(1, min(src.width - left, src.height - top))
+
     val cropped = Bitmap.createBitmap(src, left, top, sideInt, sideInt)
     val outSize = min(1000, sideInt)
     val scaled = if (sideInt > outSize) Bitmap.createScaledBitmap(cropped, outSize, outSize, true) else cropped
     val baos = ByteArrayOutputStream()
-    scaled.compress(Bitmap.CompressFormat.JPEG, 92, baos)
+    scaled.compress(Bitmap.CompressFormat.JPEG, 90, baos)
+    if (scaled !== cropped && !scaled.isRecycled) scaled.recycle()
+    if (cropped !== src && !cropped.isRecycled) cropped.recycle()
     return baos.toByteArray()
 }

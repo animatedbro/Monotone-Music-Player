@@ -1,10 +1,12 @@
 package com.nothing.music.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,6 +14,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +56,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,9 +65,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,11 +84,14 @@ import com.nothing.music.data.db.SongEntity
 import com.nothing.music.ui.MainViewModel
 import com.nothing.music.ui.components.MonochromeArtwork
 import com.nothing.music.ui.components.formatDuration
-import com.nothing.music.ui.theme.SpaceMonoFont
 import com.nothing.music.ui.theme.rememberAmbientAlbumColor
 import com.nothing.music.ui.theme.tactilePress
+import kotlinx.coroutines.delay
 import java.util.Calendar
+import kotlin.math.abs
 import kotlin.random.Random
+
+private val PlayfulFont = FontFamily.SansSerif
 
 private sealed class PlayfulHeroSlide {
     data class TrackSlide(
@@ -86,8 +104,7 @@ private sealed class PlayfulHeroSlide {
     data class ArtistSlide(
         val eyebrow: String,
         val artistName: String,
-        val heroSong: SongEntity,
-        val songs: List<SongEntity>
+        val heroSong: SongEntity
     ) : PlayfulHeroSlide()
 
     data class GachaSlide(
@@ -107,6 +124,7 @@ fun PlayfulHomeView(
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenNowPlaying: () -> Unit,
+    onOpenArtist: (String) -> Unit,
     onOpenBeta: () -> Unit
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -127,10 +145,15 @@ fun PlayfulHomeView(
             else -> "Good evening"
         }
     }
-    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
+    var showGreetingText by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1800L)
+        showGreetingText = true
+    }
 
+    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val moodChips = remember {
-        listOf("All", "Workout", "Feel good", "Energize", "On repeat", "Favorites", "Recent")
+        listOf("Workout", "Feel good", "Energize", "On repeat", "Favorites", "Recent", "All")
     }
     var selectedMood by remember { mutableStateOf("All") }
     var showRecapBanner by remember { mutableStateOf(true) }
@@ -159,7 +182,7 @@ fun PlayfulHomeView(
             .sortedByDescending { (_, list) -> list.sumOf { it.playCount } * 10 + list.size }
     }
 
-    // Build dynamic Hero Pager slides (Discover / On repeat / Artist / Pick a track)
+    // Build dynamic Hero Pager slides
     val heroSlides = remember(filteredSongs, mostPlayed, recentlyAdded, artistGroups) {
         val list = mutableListOf<PlayfulHeroSlide>()
         val source = filteredSongs.ifEmpty { allSongs }
@@ -183,13 +206,11 @@ fun PlayfulHomeView(
                 )
             )
             artistGroups.take(2).forEach { (artistName, artistSongs) ->
-                val lead = artistSongs.first()
                 list.add(
                     PlayfulHeroSlide.ArtistSlide(
                         eyebrow = "Because you listen",
                         artistName = artistName,
-                        heroSong = lead,
-                        songs = artistSongs
+                        heroSong = artistSongs.first()
                     )
                 )
             }
@@ -209,23 +230,31 @@ fun PlayfulHomeView(
         albumId = activeHeroSong?.albumId ?: 0L,
         seedText = activeHeroSong?.artist ?: "Playful"
     )
-    val animatedTint by animateColorAsState(
-        targetValue = lerp(Color(0xFF141316), rawHeroTint, 0.42f),
-        animationSpec = tween(550, easing = FastOutSlowInEasing),
-        label = "playfulHeroTint"
+    val topAmbientTint by animateColorAsState(
+        targetValue = lerp(Color(0xFF141216), rawHeroTint, 0.50f),
+        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        label = "playfulTopTint"
+    )
+    val midAmbientTint by animateColorAsState(
+        targetValue = lerp(Color(0xFF0E0D10), rawHeroTint, 0.24f),
+        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        label = "playfulMidTint"
+    )
+    val ctaPillTint by animateColorAsState(
+        targetValue = lerp(Color.White, rawHeroTint, 0.26f),
+        animationSpec = tween(480, easing = FastOutSlowInEasing),
+        label = "playfulCtaTint"
     )
 
-    // Build "Keep listening" mixed row (tracks + circular artist avatars)
+    // Deduplicated rows: track used artists and song IDs so covers don't repeat vertically
     val keepListeningItems = remember(recent, filteredSongs, artistGroups) {
         val out = mutableListOf<PlayfulMixedItem>()
-        val tracks = (recent + filteredSongs).distinctBy { it.id }.take(8)
-        val artists = artistGroups.take(4)
+        val tracks = (recent + filteredSongs).distinctBy { it.id }.take(6)
+        val artists = artistGroups.take(3)
         var ti = 0
         var ai = 0
         while (ti < tracks.size || ai < artists.size) {
-            if (ti < tracks.size) {
-                out.add(PlayfulMixedItem.SongItem(tracks[ti++]))
-            }
+            if (ti < tracks.size) out.add(PlayfulMixedItem.SongItem(tracks[ti++]))
             if (ai < artists.size && ti % 2 == 1) {
                 val (name, list) = artists[ai++]
                 out.add(PlayfulMixedItem.ArtistItem(name, list.first(), list.size))
@@ -234,55 +263,80 @@ fun PlayfulHomeView(
         out
     }
 
-    // Build up to 3 "Similar to <Artist>" rows
-    val similarSections = remember(artistGroups, allSongs) {
-        artistGroups.take(3).mapIndexed { idx, (anchorName, anchorSongs) ->
+    val similarSections = remember(artistGroups, allSongs, keepListeningItems) {
+        val usedArtists = keepListeningItems.filterIsInstance<PlayfulMixedItem.ArtistItem>().map { it.name }.toMutableSet()
+        val usedSongIds = keepListeningItems.filterIsInstance<PlayfulMixedItem.SongItem>().map { it.song.id }.toMutableSet()
+
+        artistGroups.take(3).map { (anchorName, anchorSongs) ->
             val mixed = mutableListOf<PlayfulMixedItem>()
-            // Other artists as circular avatars
-            artistGroups
-                .filter { it.key != anchorName }
-                .drop(idx)
-                .take(3)
-                .forEach { (otherName, otherSongs) ->
-                    mixed.add(PlayfulMixedItem.ArtistItem(otherName, otherSongs.first(), otherSongs.size))
-                }
-            // Related tracks as rounded-square cards
-            (anchorSongs + allSongs.filter { it.genre.isNotBlank() && it.genre == anchorSongs.first().genre })
+
+            // Pick fresh artists not shown in the rows immediately above when available
+            val freshArtists = artistGroups.filter { it.key != anchorName && it.key !in usedArtists }.take(3)
+            val artistPool = if (freshArtists.isNotEmpty()) freshArtists
+            else artistGroups.filter { it.key != anchorName }.take(2)
+            artistPool.forEach { (otherName, otherSongs) ->
+                usedArtists.add(otherName)
+                mixed.add(PlayfulMixedItem.ArtistItem(otherName, otherSongs.first(), otherSongs.size))
+            }
+
+            // Pick fresh songs not already shown above when available
+            val anchorGenre = anchorSongs.firstOrNull()?.genre.orEmpty()
+            val candidateSongs = (anchorSongs + allSongs.filter { anchorGenre.isNotBlank() && it.genre == anchorGenre })
                 .distinctBy { it.id }
-                .take(5)
-                .forEach { mixed.add(PlayfulMixedItem.SongItem(it)) }
+            val freshSongs = candidateSongs.filter { it.id !in usedSongIds }.take(5)
+            val finalSongs = if (freshSongs.size >= 2) freshSongs else candidateSongs.take(5)
+            finalSongs.forEach {
+                usedSongIds.add(it.id)
+                mixed.add(PlayfulMixedItem.SongItem(it))
+            }
+
             anchorName to mixed
         }
     }
 
-    // Build "Song mixes" row
     val songMixes = remember(filteredSongs, mostPlayed) {
         (filteredSongs.shuffled(Random(2026)) + mostPlayed).distinctBy { it.id }.take(12)
     }
 
     val recapCoverSong = mostPlayed.firstOrNull() ?: currentSong ?: allSongs.firstOrNull()
 
+    val listState = rememberLazyListState()
+    val headerScrollAlpha by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 260f).coerceIn(0f, 1f)
+        }
+    }
+    val smoothHeaderAlpha by animateFloatAsState(
+        targetValue = headerScrollAlpha,
+        animationSpec = tween(180),
+        label = "playfulHeaderAlpha"
+    )
+
+    // Single uninterrupted ambient background gradient flowing from top behind hero all the way down
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0.0f to animatedTint,
-                    0.48f to lerp(Color(0xFF0E0D10), animatedTint, 0.28f),
-                    1.0f to Color(0xFF0B0B0D)
+                    0.0f to topAmbientTint,
+                    0.38f to midAmbientTint,
+                    0.75f to Color(0xFF0C0C0E),
+                    1.0f to Color(0xFF09090B)
                 )
             )
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 140.dp)
+            contentPadding = PaddingValues(bottom = 172.dp)
         ) {
-            // 1. Full-bleed Hero Pager with Greeting & Profile Header
+            // 1. Full-bleed Seamless Fading Hero Pager
             item(key = "playful_hero") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(410.dp)
+                        .height(430.dp)
                 ) {
                     if (heroSlides.isNotEmpty()) {
                         HorizontalPager(
@@ -296,49 +350,147 @@ fun PlayfulHomeView(
                                 is PlayfulHeroSlide.GachaSlide -> slide.heroSong
                             }
                             val slideTint = rememberAmbientAlbumColor(slideSong.albumId, slideSong.artist)
+                            val slidePillTint = remember(slideTint) { lerp(Color.White, slideTint, 0.24f) }
+
+                            val pageOffset = (
+                                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                            ).coerceIn(-1f, 1f)
+                            val zoomScale = 1f + abs(pageOffset) * 0.06f
 
                             Box(modifier = Modifier.fillMaxSize()) {
-                                MonochromeArtwork(
-                                    albumId = slideSong.albumId,
-                                    customUri = null,
-                                    grayscale = grayscale,
-                                    seed = slideSong.id.toInt(),
-                                    cornerRadius = 0.dp,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                // Smooth feathered bottom scrim matching video
+                                if (slide is PlayfulHeroSlide.GachaSlide) {
+                                    // Custom playful split Gacha graphic composition (tilted artwork tile + Roll pill)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                compositingStrategy = CompositingStrategy.Offscreen
+                                            }
+                                            .drawWithContent {
+                                                drawContent()
+                                                drawRect(
+                                                    brush = Brush.verticalGradient(
+                                                        0.0f to Color.Black,
+                                                        0.52f to Color.Black,
+                                                        0.82f to Color.Black.copy(alpha = 0.35f),
+                                                        1.0f to Color.Transparent
+                                                    ),
+                                                    blendMode = BlendMode.DstIn
+                                                )
+                                            }
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        lerp(Color(0xFF1F1C28), slideTint, 0.45f),
+                                                        Color(0xFF131218)
+                                                    )
+                                                )
+                                            )
+                                    ) {
+                                        // Soft pastel Play triangle watermark behind tilted tile
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            tint = slidePillTint.copy(alpha = 0.28f),
+                                            modifier = Modifier
+                                                .size(210.dp)
+                                                .align(Alignment.CenterStart)
+                                                .padding(start = 16.dp, top = 28.dp)
+                                                .rotate(-12f)
+                                        )
+                                        // Tilted rounded cover card peeking from upper-right
+                                        Box(
+                                            modifier = Modifier
+                                                .size(196.dp)
+                                                .align(Alignment.CenterEnd)
+                                                .padding(end = 10.dp, top = 36.dp)
+                                                .rotate(9f)
+                                                .clip(RoundedCornerShape(26.dp))
+                                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(26.dp))
+                                        ) {
+                                            MonochromeArtwork(
+                                                albumId = slideSong.albumId,
+                                                customUri = null,
+                                                grayscale = grayscale,
+                                                seed = slideSong.id.toInt(),
+                                                cornerRadius = 26.dp,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    // Artwork fades smoothly to transparent via DstIn mask (zero seam!)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                scaleX = zoomScale
+                                                scaleY = zoomScale
+                                                translationX = -pageOffset * 36f
+                                                compositingStrategy = CompositingStrategy.Offscreen
+                                            }
+                                            .drawWithContent {
+                                                drawContent()
+                                                drawRect(
+                                                    brush = Brush.verticalGradient(
+                                                        0.0f to Color.Black,
+                                                        0.42f to Color.Black,
+                                                        0.66f to Color.Black.copy(alpha = 0.72f),
+                                                        0.84f to Color.Black.copy(alpha = 0.25f),
+                                                        0.96f to Color.Black.copy(alpha = 0.04f),
+                                                        1.0f to Color.Transparent
+                                                    ),
+                                                    blendMode = BlendMode.DstIn
+                                                )
+                                            }
+                                    ) {
+                                        MonochromeArtwork(
+                                            albumId = slideSong.albumId,
+                                            customUri = null,
+                                            grayscale = grayscale,
+                                            seed = slideSong.id.toInt(),
+                                            cornerRadius = 0.dp,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+
+                                // Gentle top vignette for crisp greeting legibility
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
+                                        .fillMaxWidth()
+                                        .height(140.dp)
+                                        .align(Alignment.TopCenter)
                                         .background(
                                             Brush.verticalGradient(
-                                                0.0f to Color.Black.copy(alpha = 0.44f),
-                                                0.22f to Color.Transparent,
-                                                0.52f to Color.Transparent,
-                                                0.82f to lerp(Color(0xFF121114), slideTint, 0.40f).copy(alpha = 0.86f),
-                                                1.0f to animatedTint
+                                                0.0f to Color.Black.copy(alpha = 0.45f),
+                                                1.0f to Color.Transparent
                                             )
                                         )
                                 )
-                                // Bottom-left hero copy + frosted pill CTA
+
+                                // Hero bottom-left copy + artwork-tinted pill CTA
                                 Column(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .fillMaxWidth()
-                                        .padding(horizontal = 20.dp, vertical = 22.dp)
+                                        .padding(horizontal = 20.dp, vertical = 18.dp)
                                 ) {
                                     when (slide) {
                                         is PlayfulHeroSlide.TrackSlide -> {
                                             val isThisPlaying = currentSong?.id == slide.song.id && isPlaying
                                             Text(
                                                 text = slide.eyebrow,
+                                                fontFamily = PlayfulFont,
                                                 fontSize = 12.sp,
-                                                color = Color.White.copy(alpha = 0.78f)
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White.copy(alpha = 0.80f)
                                             )
                                             Spacer(Modifier.height(2.dp))
                                             Text(
                                                 text = slide.song.title,
-                                                fontSize = 24.sp,
+                                                fontFamily = PlayfulFont,
+                                                fontSize = 26.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White,
                                                 maxLines = 1,
@@ -346,15 +498,23 @@ fun PlayfulHomeView(
                                             )
                                             Text(
                                                 text = slide.subtitle,
+                                                fontFamily = PlayfulFont,
                                                 fontSize = 13.sp,
-                                                color = Color.White.copy(alpha = 0.74f),
+                                                fontWeight = FontWeight.Normal,
+                                                color = Color.White.copy(alpha = 0.76f),
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.clickable {
+                                                    if (slide.song.artist.isNotBlank()) {
+                                                        onOpenArtist(slide.song.artist)
+                                                    }
+                                                }
                                             )
-                                            Spacer(Modifier.height(12.dp))
+                                            Spacer(Modifier.height(14.dp))
                                             PlayfulHeroPillButton(
                                                 label = if (isThisPlaying) "Pause" else "Play",
                                                 icon = if (isThisPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                containerColor = slidePillTint,
                                                 onClick = {
                                                     if (currentSong?.id == slide.song.id) vm.togglePlayPause()
                                                     else {
@@ -367,45 +527,50 @@ fun PlayfulHomeView(
                                         is PlayfulHeroSlide.ArtistSlide -> {
                                             Text(
                                                 text = slide.eyebrow,
+                                                fontFamily = PlayfulFont,
                                                 fontSize = 12.sp,
-                                                color = Color.White.copy(alpha = 0.78f)
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White.copy(alpha = 0.80f)
                                             )
                                             Spacer(Modifier.height(2.dp))
                                             Text(
                                                 text = slide.artistName,
-                                                fontSize = 24.sp,
+                                                fontFamily = PlayfulFont,
+                                                fontSize = 26.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Spacer(Modifier.height(12.dp))
+                                            Spacer(Modifier.height(14.dp))
                                             PlayfulHeroPillButton(
                                                 label = "View",
                                                 trailingChevron = true,
-                                                onClick = {
-                                                    vm.playSongs(slide.songs, 0)
-                                                    onOpenNowPlaying()
-                                                }
+                                                containerColor = slidePillTint,
+                                                onClick = { onOpenArtist(slide.artistName) }
                                             )
                                         }
                                         is PlayfulHeroSlide.GachaSlide -> {
                                             Text(
                                                 text = "Gacha",
+                                                fontFamily = PlayfulFont,
                                                 fontSize = 12.sp,
-                                                color = Color.White.copy(alpha = 0.78f)
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White.copy(alpha = 0.80f)
                                             )
                                             Spacer(Modifier.height(2.dp))
                                             Text(
                                                 text = "Pick a track",
-                                                fontSize = 24.sp,
+                                                fontFamily = PlayfulFont,
+                                                fontSize = 26.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.White
                                             )
-                                            Spacer(Modifier.height(12.dp))
+                                            Spacer(Modifier.height(14.dp))
                                             PlayfulHeroPillButton(
                                                 label = "Roll",
                                                 icon = Icons.Default.Casino,
+                                                containerColor = ctaPillTint,
                                                 onClick = {
                                                     if (allSongs.isNotEmpty()) {
                                                         val idx = Random.nextInt(allSongs.size)
@@ -421,88 +586,51 @@ fun PlayfulHomeView(
                         }
                     } else {
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(animatedTint),
+                            modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Scan your library to start listening",
-                                fontFamily = SpaceMonoFont,
-                                fontSize = 12.sp,
+                                fontFamily = PlayfulFont,
+                                fontSize = 14.sp,
                                 color = Color.White.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
-
-                    // Top floating greeting bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MusicNote,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = greeting,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                        }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                imageVector = Icons.Default.AccountCircle,
-                                contentDescription = "Settings",
-                                tint = Color.White.copy(alpha = 0.92f),
-                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
                 }
             }
 
-            // 2. Horizontal Mood Filter Chips Row
+            // 2. Sleek Mood Filter Chips Row
             item(key = "playful_chips") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     moodChips.forEach { chip ->
                         val active = selectedMood == chip
                         Box(
                             modifier = Modifier
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(18.dp))
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(17.dp))
                                 .background(
                                     if (active) Color.White.copy(alpha = 0.22f)
-                                    else Color.White.copy(alpha = 0.08f)
+                                    else Color.White.copy(alpha = 0.09f)
                                 )
                                 .border(
-                                    1.dp,
-                                    Color.White.copy(alpha = if (active) 0.35f else 0.12f),
-                                    RoundedCornerShape(18.dp)
+                                    0.75.dp,
+                                    Color.White.copy(alpha = if (active) 0.34f else 0.12f),
+                                    RoundedCornerShape(17.dp)
                                 )
                                 .clickable { selectedMood = chip }
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 15.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = chip,
+                                fontFamily = PlayfulFont,
                                 fontSize = 13.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 color = Color.White
@@ -522,9 +650,9 @@ fun PlayfulHomeView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .background(Color.White.copy(alpha = 0.09f))
                             .border(0.75.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
                             .tactilePress(pressedScale = 0.98f) { onOpenStats() }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -537,11 +665,12 @@ fun PlayfulHomeView(
                             grayscale = grayscale,
                             seed = (recapCoverSong?.id ?: 0L).toInt(),
                             cornerRadius = 12.dp,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(46.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Your $currentYear Recap is here!",
+                                fontFamily = PlayfulFont,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
@@ -550,6 +679,7 @@ fun PlayfulHomeView(
                             )
                             Text(
                                 text = "${totalMinutesListened}m listened",
+                                fontFamily = PlayfulFont,
                                 fontSize = 12.sp,
                                 color = Color.White.copy(alpha = 0.65f)
                             )
@@ -569,12 +699,13 @@ fun PlayfulHomeView(
                 }
             }
 
-            // 4. "Keep listening" Mixed Horizontal Carousel (Squares + Circles)
+            // 4. "Keep listening" Mixed Horizontal Carousel
             if (keepListeningItems.isNotEmpty()) {
                 item(key = "playful_keep_listening") {
                     Column(modifier = Modifier.padding(top = 18.dp)) {
                         Text(
                             text = "Keep listening",
+                            fontFamily = PlayfulFont,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -607,10 +738,7 @@ fun PlayfulHomeView(
                                             coverSong = item.coverSong,
                                             count = item.count,
                                             grayscale = grayscale,
-                                            onClick = {
-                                                val artistSongs = allSongs.filter { it.artist == item.name }
-                                                if (artistSongs.isNotEmpty()) vm.playSongs(artistSongs, 0)
-                                            }
+                                            onClick = { onOpenArtist(item.name) }
                                         )
                                     }
                                 }
@@ -620,16 +748,14 @@ fun PlayfulHomeView(
                 }
             }
 
-            // NOTE: The "MUSIC TO RING IN THE NEW YEAR! / Year end bangers" stacked card section
-            // from the user's excluded photo is intentionally omitted.
-
-            // 5. "Similar to <Artist>" Mixed Horizontal Carousels
+            // 5. Deduplicated "Similar to <Artist>" Mixed Horizontal Carousels
             similarSections.forEachIndexed { sIdx, (artistName, items) ->
                 item(key = "playful_similar_$sIdx") {
                     Column(modifier = Modifier.padding(top = 24.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable { onOpenArtist(artistName) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -637,11 +763,13 @@ fun PlayfulHomeView(
                             Column {
                                 Text(
                                     text = "Similar to",
+                                    fontFamily = PlayfulFont,
                                     fontSize = 12.sp,
                                     color = Color.White.copy(alpha = 0.65f)
                                 )
                                 Text(
                                     text = artistName,
+                                    fontFamily = PlayfulFont,
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -651,7 +779,7 @@ fun PlayfulHomeView(
                             }
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
+                                contentDescription = "Open artist",
                                 tint = Color.White.copy(alpha = 0.72f),
                                 modifier = Modifier.size(22.dp)
                             )
@@ -669,10 +797,7 @@ fun PlayfulHomeView(
                                             count = item.count,
                                             grayscale = grayscale,
                                             showCountSubtitle = false,
-                                            onClick = {
-                                                val artistSongs = allSongs.filter { it.artist == item.name }
-                                                if (artistSongs.isNotEmpty()) vm.playSongs(artistSongs, 0)
-                                            }
+                                            onClick = { onOpenArtist(item.name) }
                                         )
                                     }
                                     is PlayfulMixedItem.SongItem -> {
@@ -703,6 +828,7 @@ fun PlayfulHomeView(
                     Column(modifier = Modifier.padding(top = 24.dp)) {
                         Text(
                             text = "Song mixes",
+                            fontFamily = PlayfulFont,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -719,7 +845,7 @@ fun PlayfulHomeView(
                                     grayscale = grayscale,
                                     isCurrent = isCurrent,
                                     isPlaying = isCurrent && isPlaying,
-                                    sizeDp = 156,
+                                    sizeDp = 152,
                                     subtitle = song.artist,
                                     onClick = { vm.playSongs(songMixes, idx) }
                                 )
@@ -729,21 +855,76 @@ fun PlayfulHomeView(
                 }
             }
         }
+
+        // Sticky Top Greeting Bar: starts as "♪ Monotone", crossfades to "♪ Good afternoon",
+        // and fades in a soft translucent backdrop as you scroll!
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .background(topAmbientTint.copy(alpha = smoothHeaderAlpha * 0.88f))
+                .statusBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    AnimatedContent(
+                        targetState = if (showGreetingText) greeting else "Monotone",
+                        transitionSpec = {
+                            (fadeIn(tween(420)) + slideInVertically { it / 3 }) togetherWith
+                                (fadeOut(tween(320)) + slideOutVertically { -it / 3 })
+                        },
+                        label = "playfulHeaderTitle"
+                    ) { titleText ->
+                        Text(
+                            text = titleText,
+                            fontFamily = PlayfulFont,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        imageVector = Icons.Default.AccountCircle,
+                        contentDescription = "Settings",
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun PlayfulHeroPillButton(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    icon: ImageVector? = null,
     trailingChevron: Boolean = false,
+    containerColor: Color = Color.White.copy(alpha = 0.88f),
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .height(38.dp)
             .clip(RoundedCornerShape(19.dp))
-            .background(Color.White.copy(alpha = 0.86f))
+            .background(containerColor.copy(alpha = 0.92f))
             .tactilePress(pressedScale = 0.94f, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -759,6 +940,7 @@ private fun PlayfulHeroPillButton(
         }
         Text(
             text = label,
+            fontFamily = PlayfulFont,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF121216)
@@ -803,21 +985,29 @@ private fun PlayfulSquareTrackCard(
                 cornerRadius = 18.dp,
                 modifier = Modifier.fillMaxSize()
             )
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isCurrent) {
+            if (isCurrent) {
+                // Full-card dark translucent scrim behind dancing white equalizer
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.50f)),
+                    contentAlignment = Alignment.Center
+                ) {
                     PlayfulMiniEqualizer(isPlaying = isPlaying)
-                } else {
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.44f)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = "Play",
                         tint = Color.White,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -825,6 +1015,7 @@ private fun PlayfulSquareTrackCard(
         Spacer(Modifier.height(8.dp))
         Text(
             text = song.title,
+            fontFamily = PlayfulFont,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
@@ -833,8 +1024,9 @@ private fun PlayfulSquareTrackCard(
         )
         Text(
             text = subtitle,
+            fontFamily = PlayfulFont,
             fontSize = 12.sp,
-            color = Color.White.copy(alpha = 0.65f),
+            color = Color.White.copy(alpha = 0.66f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -869,6 +1061,7 @@ private fun PlayfulCircleArtistCard(
         Spacer(Modifier.height(8.dp))
         Text(
             text = name,
+            fontFamily = PlayfulFont,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
@@ -878,8 +1071,9 @@ private fun PlayfulCircleArtistCard(
         if (showCountSubtitle) {
             Text(
                 text = "$count ${if (count == 1) "song" else "songs"}",
+                fontFamily = PlayfulFont,
                 fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.65f),
+                color = Color.White.copy(alpha = 0.66f),
                 maxLines = 1
             )
         }
@@ -889,21 +1083,21 @@ private fun PlayfulCircleArtistCard(
 @Composable
 private fun PlayfulMiniEqualizer(isPlaying: Boolean) {
     val t = rememberInfiniteTransition(label = "playfulEq")
-    val b1 by t.animateFloat(0.25f, 1.0f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "yb1")
-    val b2 by t.animateFloat(0.85f, 0.30f, infiniteRepeatable(tween(360), RepeatMode.Reverse), label = "yb2")
-    val b3 by t.animateFloat(0.35f, 0.92f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "yb3")
+    val b1 by t.animateFloat(0.25f, 1.0f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "pb1")
+    val b2 by t.animateFloat(0.85f, 0.30f, infiniteRepeatable(tween(360), RepeatMode.Reverse), label = "pb2")
+    val b3 by t.animateFloat(0.35f, 0.92f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "pb3")
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.Bottom,
-        modifier = Modifier.height(14.dp)
+        modifier = Modifier.height(18.dp)
     ) {
         listOf(if (isPlaying) b1 else 0.4f, if (isPlaying) b2 else 0.7f, if (isPlaying) b3 else 0.5f).forEach { frac ->
             Box(
                 modifier = Modifier
-                    .width(3.dp)
-                    .height((14f * frac).dp)
-                    .clip(RoundedCornerShape(1.5.dp))
+                    .width(3.5.dp)
+                    .height((18f * frac).dp)
+                    .clip(RoundedCornerShape(2.dp))
                     .background(Color.White)
             )
         }
