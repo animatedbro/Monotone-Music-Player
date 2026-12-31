@@ -1,5 +1,7 @@
 package com.nothing.music.ui.screens
 
+import com.nothing.music.ui.theme.MonotonePredictiveBackHandler
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,6 +92,14 @@ fun SearchScreen(vm: MainViewModel) {
     var playlistTarget by remember { mutableStateOf<SongEntity?>(null) }
     var tagTarget by remember { mutableStateOf<SongEntity?>(null) }
 
+    MonotonePredictiveBackHandler(enabled = groupDetail != null || openArtistName != null || openGenreItem != null) {
+        when {
+            groupDetail != null -> groupDetail = null
+            openArtistName != null -> openArtistName = null
+            openGenreItem != null -> openGenreItem = null
+        }
+    }
+
     val categoryTiles = remember(allSongs, favorites, mostPlayed, recentlyAdded, settings.genreCoverAlbumIds) {
         val list = mutableListOf<CategoryTile>()
         if (favorites.isNotEmpty()) {
@@ -120,115 +130,10 @@ fun SearchScreen(vm: MainViewModel) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         DotGridBackground()
 
-        when {
-            groupDetail != null -> {
-                val d = groupDetail!!
-                val primaryArtist = d.songs.firstOrNull()?.artist ?: ""
-                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
-                LaunchedEffect(d.isAlbum, primaryArtist) {
-                    if (d.isAlbum && primaryArtist.isNotBlank()) {
-                        albumArtistImg = vm.loadArtistImage(primaryArtist)
-                    }
-                }
-                GroupSongsDetailView(
-                    title = d.title,
-                    subtitle = d.subtitle,
-                    songs = d.songs,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    grayscale = settings.grayscaleArtwork,
-                    isAlbum = d.isAlbum,
-                    albumStyle = settings.albumScreenStyle,
-                    artistImagePath = albumArtistImg,
-                    onBack = { groupDetail = null },
-                    onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
-                    onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },
-                    onSongClick = { idx -> vm.playSongs(d.songs, idx, isAlbumPlayback = d.isAlbum) },
-                    onPlayNext = { vm.playNext(it) },
-                    onAddToQueue = { vm.addToQueue(it) },
-                    onToggleFavorite = { vm.toggleFavorite(it) },
-                    onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it }
-                )
-            }
-            openArtistName != null -> {
-                val artistName = openArtistName!!
-                val artistSongs = remember(artistName, allSongs, settings.multiArtistParsing) {
-                    allSongs.filter { s ->
-                        StatsAggregator.splitTags(s.artist, settings.multiArtistParsing)
-                            .any { it.equals(artistName, ignoreCase = true) }
-                    }
-                }
-                val pinKey = "ARTIST:$artistName"
-                val isPinned = pinnedItems.any { it.pinKey == pinKey }
-                var artistImg by remember(artistName) { mutableStateOf<String?>(null) }
-                var albumArtMap by remember(artistName) { mutableStateOf<Map<String, String>>(emptyMap()) }
-                LaunchedEffect(artistName) {
-                    artistImg = vm.loadArtistImage(artistName)
-                    val resolved = mutableMapOf<String, String>()
-                    artistSongs.map { it.album }.distinct().forEach { alb ->
-                        vm.loadAlbumImage(artistName, alb)?.let { resolved[alb] = it }
-                    }
-                    albumArtMap = resolved
-                }
-                ArtistPageScreen(
-                    artistName = artistName,
-                    songs = artistSongs,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    grayscale = settings.grayscaleArtwork,
-                    isPinned = isPinned,
-                    dynamicColor = settings.dynamicColor,
-                    artistImagePath = artistImg,
-                    albumArtOverrides = albumArtMap,
-                    onBack = { openArtistName = null },
-                    onTogglePin = {
-                        if (isPinned) vm.unpinItem(pinKey)
-                        else vm.pinItem(pinKey, "ARTIST", 0L, artistName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L)
-                    },
-                    onPlayAll = { vm.playSongs(artistSongs, 0) },
-                    onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
-                    onStartStation = { vm.startStation(it) },
-                    onSongClick = { idx -> vm.playSongs(artistSongs, idx) },
-                    onPlayNext = { vm.playNext(it) },
-                    onAddToQueue = { vm.addToQueue(it) },
-                    onToggleFavorite = { vm.toggleFavorite(it) },
-                    onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it },
-                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
-                    onOpenAlbum = { albName, albArtist, albSongs ->
-                        groupDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
-                    }
-                )
-            }
-
-            openGenreItem != null -> {
-                val rawGenre = openGenreItem!!
-                val activeGenre = remember(rawGenre, settings.genreCoverAlbumIds) {
-                    buildGenreCardItem(rawGenre.name, rawGenre.songs, settings.genreCoverAlbumIds, preserveOrder = true)
-                }
-                GenreDetailScreen(
-                    item = activeGenre,
-                    currentSongId = currentSongId ?: -1L,
-                    isPlaying = isPlaying,
-                    onBack = { openGenreItem = null },
-                    onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
-                    onShuffle = { vm.playSongs(activeGenre.songs, 0, shuffle = true) },
-                    onSongClick = { idx -> vm.playSongs(activeGenre.songs, idx) },
-                    onPlayNext = { vm.playNext(it) },
-                    onAddToQueue = { vm.addToQueue(it) },
-                    onToggleFavorite = { vm.toggleFavorite(it) },
-                    onAddToPlaylist = { playlistTarget = it },
-                    onEditTags = { tagTarget = it },
-                    onChangeCover = { albumId -> vm.setGenreCoverAlbumId(activeGenre.name, albumId) }
-                )
-            }
-
-
-            else -> {
+        Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Text(
                         "SEARCH",
@@ -536,6 +441,112 @@ fun SearchScreen(vm: MainViewModel) {
                         }
                     }
                 }
+            }
+        if (openGenreItem != null) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                val rawGenre = openGenreItem!!
+                val activeGenre = remember(rawGenre, settings.genreCoverAlbumIds) {
+                    buildGenreCardItem(rawGenre.name, rawGenre.songs, settings.genreCoverAlbumIds, preserveOrder = true)
+                }
+                GenreDetailScreen(
+                    item = activeGenre,
+                    currentSongId = currentSongId ?: -1L,
+                    isPlaying = isPlaying,
+                    onBack = { openGenreItem = null },
+                    onPlayAll = { vm.playSongs(activeGenre.songs, 0) },
+                    onShuffle = { vm.playSongs(activeGenre.songs, 0, shuffle = true) },
+                    onSongClick = { idx -> vm.playSongs(activeGenre.songs, idx) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it },
+                    onChangeCover = { albumId -> vm.setGenreCoverAlbumId(activeGenre.name, albumId) }
+                )
+            }
+        }
+        if (openArtistName != null) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                val artistName = openArtistName!!
+                val artistSongs = remember(artistName, allSongs, settings.multiArtistParsing) {
+                    allSongs.filter { s ->
+                        StatsAggregator.splitTags(s.artist, settings.multiArtistParsing)
+                            .any { it.equals(artistName, ignoreCase = true) }
+                    }
+                }
+                val pinKey = "ARTIST:$artistName"
+                val isPinned = pinnedItems.any { it.pinKey == pinKey }
+                var artistImg by remember(artistName) { mutableStateOf<String?>(null) }
+                var albumArtMap by remember(artistName) { mutableStateOf<Map<String, String>>(emptyMap()) }
+                LaunchedEffect(artistName) {
+                    artistImg = vm.loadArtistImage(artistName)
+                    val resolved = mutableMapOf<String, String>()
+                    artistSongs.map { it.album }.distinct().forEach { alb ->
+                        vm.loadAlbumImage(artistName, alb)?.let { resolved[alb] = it }
+                    }
+                    albumArtMap = resolved
+                }
+                ArtistPageScreen(
+                    artistName = artistName,
+                    songs = artistSongs,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    grayscale = settings.grayscaleArtwork,
+                    isPinned = isPinned,
+                    dynamicColor = settings.dynamicColor,
+                    artistImagePath = artistImg,
+                    albumArtOverrides = albumArtMap,
+                    onBack = { openArtistName = null },
+                    onTogglePin = {
+                        if (isPinned) vm.unpinItem(pinKey)
+                        else vm.pinItem(pinKey, "ARTIST", 0L, artistName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L)
+                    },
+                    onPlayAll = { vm.playSongs(artistSongs, 0) },
+                    onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
+                    onStartStation = { vm.startStation(it) },
+                    onSongClick = { idx -> vm.playSongs(artistSongs, idx) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it },
+                    onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
+                    onOpenAlbum = { albName, albArtist, albSongs ->
+                        groupDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                    }
+                )
+            }
+        }
+        if (groupDetail != null) {
+            Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                val d = groupDetail!!
+                val primaryArtist = d.songs.firstOrNull()?.artist ?: ""
+                var albumArtistImg by remember(primaryArtist) { mutableStateOf<String?>(null) }
+                LaunchedEffect(d.isAlbum, primaryArtist) {
+                    if (d.isAlbum && primaryArtist.isNotBlank()) {
+                        albumArtistImg = vm.loadArtistImage(primaryArtist)
+                    }
+                }
+                GroupSongsDetailView(
+                    title = d.title,
+                    subtitle = d.subtitle,
+                    songs = d.songs,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    grayscale = settings.grayscaleArtwork,
+                    isAlbum = d.isAlbum,
+                    albumStyle = settings.albumScreenStyle,
+                    artistImagePath = albumArtistImg,
+                    onBack = { groupDetail = null },
+                    onPlayAll = { vm.playSongs(d.songs, 0, isAlbumPlayback = d.isAlbum) },
+                    onShuffle = { vm.playSongs(d.songs, 0, shuffle = true, isAlbumPlayback = d.isAlbum) },
+                    onSongClick = { idx -> vm.playSongs(d.songs, idx, isAlbumPlayback = d.isAlbum) },
+                    onPlayNext = { vm.playNext(it) },
+                    onAddToQueue = { vm.addToQueue(it) },
+                    onToggleFavorite = { vm.toggleFavorite(it) },
+                    onAddToPlaylist = { playlistTarget = it },
+                    onEditTags = { tagTarget = it }
+                )
             }
         }
     }

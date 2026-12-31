@@ -69,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,13 +130,15 @@ fun MainScreen(
     val statusMessage by vm.statusMessage.collectAsStateWithLifecycle()
     val tap = rememberTapFeedback(settings.hapticsEnabled, settings.clickSoundEnabled)
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showNowPlaying by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
     var showStandBy by remember { mutableStateOf(false) }
     var nowPlayingArtist by remember { mutableStateOf<String?>(null) }
+    var nowPlayingArtistAlbum by remember { mutableStateOf<GroupDetail?>(null) }
+    val tabStateHolder = rememberSaveableStateHolder()
 
     LaunchedEffect(openRoute) {
         when (openRoute) {
@@ -177,7 +180,11 @@ fun MainScreen(
     MonotonePredictiveBackHandler(enabled = destination !is MainDestination.Tabs || selectedTab != 0) {
         when {
             showStandBy -> showStandBy = false
-            nowPlayingArtist != null -> nowPlayingArtist = null
+            nowPlayingArtistAlbum != null -> nowPlayingArtistAlbum = null
+            nowPlayingArtist != null -> {
+                nowPlayingArtistAlbum = null
+                nowPlayingArtist = null
+            }
             showLyrics -> showLyrics = false
             showNowPlaying -> showNowPlaying = false
             showStats -> showStats = false
@@ -283,10 +290,9 @@ fun MainScreen(
                         }
                         albumArtMap = resolved
                     }
-                    var artistAlbumDetail by remember(aName) { mutableStateOf<GroupDetail?>(null) }
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (artistAlbumDetail != null) {
-                            val detail = artistAlbumDetail!!
+                        if (nowPlayingArtistAlbum != null) {
+                            val detail = nowPlayingArtistAlbum!!
                             GroupSongsDetailView(
                                 title = detail.title,
                                 subtitle = detail.subtitle,
@@ -297,7 +303,7 @@ fun MainScreen(
                                 isAlbum = true,
                                 albumStyle = settings.albumScreenStyle,
                                 artistImagePath = artImg,
-                                onBack = { artistAlbumDetail = null },
+                                onBack = { nowPlayingArtistAlbum = null },
                                 onPlayAll = { vm.playSongs(detail.songs, 0, isAlbumPlayback = true) },
                                 onShuffle = { vm.playSongs(detail.songs, 0, shuffle = true, isAlbumPlayback = true) },
                                 onSongClick = { idx -> vm.playSongs(detail.songs, idx, isAlbumPlayback = true) },
@@ -318,7 +324,10 @@ fun MainScreen(
                                 dynamicColor = settings.dynamicColor,
                                 artistImagePath = artImg,
                                 albumArtOverrides = albumArtMap,
-                                onBack = { nowPlayingArtist = null },
+                                onBack = {
+                                    nowPlayingArtistAlbum = null
+                                    nowPlayingArtist = null
+                                },
                                 onTogglePin = { vm.pinItem("ARTIST:$aName", "ARTIST", 0L, aName, "${artistSongs.size} TRACKS", artistSongs.firstOrNull()?.albumId ?: 0L) },
                                 onPlayAll = { vm.playSongs(artistSongs, 0) },
                                 onShuffle = { vm.playSongs(artistSongs, 0, shuffle = true) },
@@ -331,7 +340,7 @@ fun MainScreen(
                                 onEditTags = {},
                                 onPlayAlbum = { albumSongs -> vm.playSongs(albumSongs, 0, isAlbumPlayback = true) },
                                 onOpenAlbum = { albName, albArtist, albSongs ->
-                                    artistAlbumDetail = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
+                                    nowPlayingArtistAlbum = GroupDetail(albName, albArtist, albSongs, isAlbum = true)
                                 }
                             )
                         }
@@ -350,7 +359,7 @@ fun MainScreen(
                         onMinimize = { showNowPlaying = false },
                         onOpenLyrics = { showLyrics = true },
                         onOpenStandBy = { showStandBy = true },
-                        onOpenArtist = { artist -> nowPlayingArtist = artist }
+                        onOpenArtist = { artist -> nowPlayingArtistAlbum = null; nowPlayingArtist = artist }
                     )
                 }
 
@@ -628,7 +637,6 @@ fun MainScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                         ) {
-                            val tabStateHolder = rememberSaveableStateHolder()
                             AnimatedContent(
                                 targetState = selectedTab,
                                 transitionSpec = {
@@ -651,7 +659,7 @@ fun MainScreen(
                                             onOpenSettings = { showSettings = true },
                                             onOpenStats = { showStats = true },
                                             onOpenNowPlaying = { showNowPlaying = true },
-                                            onOpenArtist = { artist -> nowPlayingArtist = artist }
+                                            onOpenArtist = { artist -> nowPlayingArtistAlbum = null; nowPlayingArtist = artist }
                                         )
                                         1 -> LibraryScreen(vm = vm, onOpenStats = { showStats = true })
                                         2 -> SearchScreen(vm = vm)
